@@ -96,6 +96,60 @@
   #stick i { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%; background: rgba(245,215,122,.65); }
   #hint { position: absolute; left: 50%; top: calc(64px + var(--sat)); transform: translateX(-50%); background: rgba(14,12,10,.75); padding: 8px 14px; border-radius: 12px; font-weight: 700; font-size: 14px; white-space: nowrap; transition: opacity .6s; max-width: 92vw; overflow: hidden; text-overflow: ellipsis; }
   #hint.off { opacity: 0; }
+
+  /* ---------- المتجر / الأعلام / أونلاين ---------- */
+  .wallet { display: flex; gap: 8px; justify-content: center; margin-top: 10px; flex-wrap: wrap; }
+  .wallet span { background: #15130f; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-weight: 900; color: var(--gold2); font-size: 15px; }
+  .mySkin { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+  .mySkin canvas { flex: 1; min-width: 0; height: 84px; border-radius: 14px; border: 1px solid var(--line); background: #eef0f8; cursor: pointer; }
+  .flagBtn { width: 72px; height: 84px; border-radius: 14px; border: 1px solid var(--line); background: #15130f; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--mute); font-size: 11px; font-weight: 800; flex: none; }
+  .flagBtn img { width: 48px; height: 32px; border-radius: 4px; }
+  .card.wide { width: min(980px, 100%); max-height: 100%; display: flex; flex-direction: column; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin: 8px 0; }
+  .tabs button { border: 1px solid var(--line); background: #15130f; color: var(--mute); border-radius: 999px; padding: 6px 12px; font-weight: 800; font-size: 13px; }
+  .tabs button.on { background: var(--gold); color: var(--ink); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; overflow: auto; padding: 4px; flex: 1; min-height: 0; }
+  .sk { background: #15130f; border: 2px solid rgba(212,175,55,.18); border-radius: 14px; padding: 8px; text-align: center; position: relative; }
+  .sk.eq { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(212,175,55,.25) inset; }
+  .sk canvas { width: 100%; height: 64px; border-radius: 10px; background: #eef0f8; display: block; }
+  .sk .nm { font-weight: 900; margin-top: 4px; font-size: 14px; }
+  .sk .rr { font-size: 11px; font-weight: 800; }
+  .sk .st { color: var(--gold2); font-size: 13px; min-height: 16px; letter-spacing: 1px; }
+  .sk .b2 { display: flex; gap: 4px; margin-top: 6px; }
+  .sk .b2 button { flex: 1; border: 0; border-radius: 9px; padding: 6px 4px; font-weight: 900; font-size: 12px; }
+  .bBuy { background: linear-gradient(180deg, var(--gold2), var(--gold)); color: var(--ink); }
+  .bEq { background: #2a2620; color: var(--gold2); }
+  .bUp { background: #123a55; color: #9fe2ff; }
+  .bBuy:disabled, .bUp:disabled { filter: grayscale(1) brightness(.55); }
+  .flags { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; overflow: auto; max-height: 60vh; padding: 4px; }
+  .flags button { background: #15130f; border: 2px solid rgba(212,175,55,.18); border-radius: 12px; padding: 6px; color: var(--txt); font-weight: 800; font-size: 12px; }
+  .flags button.on { border-color: var(--gold); }
+  .flags img { width: 60px; height: 40px; display: block; margin: 0 auto 4px; border-radius: 4px; }
+  .rooms { display: grid; gap: 8px; margin: 8px 0; max-height: 40vh; overflow: auto; }
+  .rooms button { display: flex; justify-content: space-between; align-items: center; background: #15130f; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; color: var(--txt); font-weight: 800; }
+  .rooms button b { color: var(--gold2); direction: ltr; }
+  .codeRow { display: flex; gap: 8px; margin-top: 8px; }
+  .codeRow input { flex: 1; min-width: 0; font: inherit; font-size: 20px; font-weight: 900; text-transform: uppercase; letter-spacing: 3px; text-align: center; padding: 8px; border-radius: 12px; border: 1px solid var(--line); background: #15130f; color: var(--gold2); user-select: text; -webkit-user-select: text; direction: ltr; }
+  .msg { color: var(--mute); font-weight: 700; margin: 8px 0; min-height: 20px; }
+  #roomTag { position: absolute; top: calc(12px + var(--sat)); left: 50%; transform: translateX(-50%); background: rgba(14,12,10,.7); border: 1px solid var(--line); border-radius: 999px; padding: 4px 14px; font-weight: 900; color: var(--gold2); display: none; }
+  #pw { position: absolute; top: calc(60px + var(--sat)); left: calc(10px + var(--sal)); display: flex; flex-direction: column; gap: 6px; }
+  #pw div { background: rgba(14,12,10,.7); border-radius: 10px; padding: 3px 10px; font-weight: 900; font-size: 14px; }
+  #toast { position: fixed; left: 50%; top: 40%; transform: translate(-50%,-50%) scale(.9); background: rgba(14,12,10,.92); border: 1px solid var(--gold); color: var(--gold2); padding: 12px 22px; border-radius: 14px; font-weight: 900; font-size: 18px; opacity: 0; pointer-events: none; transition: all .25s; z-index: 50; }
+  #toast.on { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+  .modeBtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  /* تلفزيون */
+  #tvLobby { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(11,10,9,.5), rgba(11,10,9,.92)); z-index: 30; }
+  #tvLobby.on { display: flex; }
+  #tvLobby .card { width: min(1000px, 94vw); text-align: center; }
+  .tvPl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0; }
+  .tvPl > div { background: #15130f; border: 2px solid rgba(212,175,55,.25); border-radius: 16px; padding: 10px; min-height: 150px; }
+  .tvPl canvas { width: 100%; height: 70px; border-radius: 10px; background: #eef0f8; }
+  .tvPl b { display: block; font-size: 20px; margin-bottom: 6px; }
+  body.multi #hud .tl { top: auto; bottom: calc(8px + var(--sab)); left: calc(8px + var(--sal)); }
+  body.arcade #hud .tl, body.arcade #hint { display: none !important; }
+  body.multi #board { top: auto; bottom: calc(6px + var(--sab)); right: 50%; transform: translateX(50%); width: 190px; font-size: 11px; padding: 4px 8px; }
+  body.multi #board .l:nth-child(n+7) { display: none; }
+  body.multi #board .l.me { display: flex !important; }
   @media (max-width: 760px), (max-height: 480px) {
     #board { width: 150px; font-size: 11px; padding: 6px 8px; }
     #board .l:nth-child(n+8) { display: none; }
@@ -124,7 +178,10 @@
   <button id="boostBtn">⚡</button>
   <div id="stick"><i></i></div>
   <div id="hint"></div>
+  <div id="roomTag"></div>
+  <div id="pw"></div>
 </div>
+<div id="toast"></div>
 
 <div id="menu">
   <div class="card">
@@ -133,14 +190,14 @@
       <div>
         <label class="f" data-t="yourName"></label>
         <input id="name" maxlength="16" autocomplete="off" spellcheck="false">
-        <div class="stats"><span><span data-t="best"></span>: <b id="mBest">0</b></span><span><span data-t="yourPts"></span>: <b id="mPts">0</b></span></div>
+        <div class="wallet"><span>🪙 <b id="mCoins">0</b></span><span>💎 <b id="mGems">0</b></span><span>🏆 <b id="mBest">0</b></span></div>
         <button class="btn big" id="btnPlay" data-t="play"></button>
+        <div class="modeBtns"><button class="btn ghost" id="btnOnline" data-t="online"></button><button class="btn ghost" id="btnLocal" data-t="local"></button></div>
       </div>
       <div>
-        <label class="f" data-t="skins"></label>
-        <div class="skinbox"><button class="arr" id="skPrev">‹</button><canvas id="skinPrev" width="440" height="96"></canvas><button class="arr" id="skNext">›</button></div>
-        <div class="skinInfo" id="skInfo"></div>
-        <div class="menuBtns"><button class="btn ghost" id="btnSet" data-t="settings"></button><button class="btn ghost" id="btnAbout" data-t="about"></button></div>
+        <label class="f"><span data-t="skins"></span> · <span id="skName"></span></label>
+        <div class="mySkin"><canvas id="skinPrev" width="440" height="84"></canvas><button class="flagBtn" id="btnFlag"><img id="flagImg" alt=""><span data-t="flag"></span></button></div>
+        <div class="menuBtns"><button class="btn" id="btnShop">🛒 <span data-t="shop"></span></button><button class="btn ghost" id="btnSet" data-t="settings"></button><button class="btn ghost" id="btnAbout" data-t="about"></button></div>
       </div>
     </div>
     <div class="upd" id="upd"></div>
@@ -172,10 +229,43 @@
   </div>
   <button class="btn" style="margin-top:14px;width:100%" data-close data-t="close"></button></div></div>
 
+
+<div class="ov" id="shopOv"><div class="card wide"><h2>🛒 <span data-t="shop"></span></h2>
+  <div class="wallet"><span>🪙 <b class="wCoins">0</b></span><span>💎 <b class="wGems">0</b></span></div>
+  <div class="tabs" id="shopTabs"></div>
+  <div class="grid" id="shopGrid"></div>
+  <div class="msg" id="shopLv" style="font-size:12px"></div>
+  <button class="btn" style="width:100%" data-close data-t="close"></button></div></div>
+
+<div class="ov" id="flagOv"><div class="card wide"><h2 data-t="chooseFlag"></h2><div class="flags" id="flagGrid"></div>
+  <button class="btn" style="margin-top:12px;width:100%" data-close data-t="close"></button></div></div>
+
+<div class="ov" id="onOv"><div class="card"><h2 data-t="onlineTitle"></h2>
+  <div class="msg" id="onMsg"></div>
+  <div id="onBody" class="hide">
+    <button class="btn" style="width:100%" id="btnCreate" data-t="createRoom"></button>
+    <div class="codeRow"><input id="codeIn" maxlength="5" placeholder="ABCD1" autocomplete="off"><button class="btn" id="btnJoin" data-t="join"></button></div>
+    <label class="f" data-t="openRooms"></label>
+    <div class="rooms" id="roomList"></div>
+  </div>
+  <div class="menuBtns"><button class="btn ghost hide" id="btnRetry" data-t="retry"></button><button class="btn ghost" id="btnOnClose" data-t="close"></button></div></div></div>
+
+<div class="ov" id="locOv"><div class="card"><h2 data-t="local"></h2>
+  <div class="msg" data-t="localHelp"></div>
+  <div class="menuBtns"><button class="btn" data-np="2">2</button><button class="btn" data-np="3">3</button><button class="btn" data-np="4">4</button></div>
+  <button class="btn ghost" style="margin-top:12px;width:100%" data-close data-t="close"></button></div></div>
+
+<div id="tvLobby"><div class="card"><div class="logo"><img src="icon.png" alt=""><div><h1 data-t="tvLobby"></h1><small data-t="tvJoin"></small></div></div>
+  <div class="tvPl" id="tvPl"></div>
+  <div style="font-size:22px;font-weight:900;color:var(--gold2)" data-t="tvStart"></div>
+  <div class="msg" data-t="tvSkin"></div></div></div>
+
 <script src="js/version.js"></script>
 <script src="js/text.js"></script>
 <script src="js/skins.js"></script>
+<script src="js/flags.js"></script>
 <script src="js/game.js"></script>
+<script src="js/net.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>

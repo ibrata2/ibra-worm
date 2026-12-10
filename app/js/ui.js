@@ -1,14 +1,24 @@
-// IBRA WORM — الواجهة، التحكم، الأصوات، الحفظ، والتحديث
+// IBRA WORM — الواجهة، المتجر، الأعلام، التحكم، الأصوات، الأوضاع (فردي/جماعي/أونلاين/تلفزيون)، والتحديث
 'use strict';
 const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
 
 /* ---------------- الحفظ ---------------- */
-const DEF = { name: '', skin: 'classic', pts: 0, best: 0, games: 0, lang: 'ar', theme: 'paper', sound: 1, bots: 'normal', diff: 'mid', ctrl: 'stick', quality: 'high' };
+const DEF = { name: '', skin: 'classic', pts: 0, best: 0, games: 0, coins: 0, gems: 0, owned: [], lv: {}, flag: 'iq', lang: 'ar', theme: 'paper', sound: 1, bots: 'normal', diff: 'mid', ctrl: 'stick', quality: 'high' };
 let save = Object.assign({}, DEF);
 try { save = Object.assign(save, JSON.parse(localStorage.getItem('ibraworm') || '{}')); } catch (e) { }
 function persist() { try { localStorage.setItem('ibraworm', JSON.stringify(save)); } catch (e) { } }
 function T(k) { return (TXT[save.lang] || TXT.ar)[k] || TXT.ar[k] || k; }
-const unlockedSkin = sk => save.pts >= sk.cost;
+// ترحيل من النسخة 1.0 (النقاط صارت عملات، والأشكال المفتوحة تبقى)
+if (!save.migrated) {
+  if (save.pts > 0) { save.coins += Math.floor(save.pts / 2); for (const s of SKINS) if (!s.img && s.cost <= save.pts) save.owned.push(s.id); }
+  save.migrated = 2; persist();
+}
+for (const s of SKINS) if (s.cost === 0 && !(s.gems > 0) && !save.owned.includes(s.id)) save.owned.push(s.id);
+if (!save.owned.includes(save.skin)) save.skin = 'classic';
+const owns = id => save.owned.includes(id);
+const lvOf = id => save.lv[id] | 0;
+const skName = sk => sk.name[save.lang] || sk.name.ar;
 
 /* ---------------- المنصة ---------------- */
 const CAP = window.Capacitor || null;
@@ -20,13 +30,15 @@ function openExt(url) {
   if (CAP && CAP.isNativePlatform && CAP.isNativePlatform()) { location.href = url; return; }
   window.open(url, '_blank');
 }
-document.querySelectorAll('[data-ext]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); openExt(a.href); }));
+$$('[data-ext]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); openExt(a.href); }));
 function toggleFs() {
   if (window.ibra && window.ibra.toggleFullscreen) return window.ibra.toggleFullscreen();
   if (!document.fullscreenElement) (document.documentElement.requestFullscreen || (() => { })).call(document.documentElement); else document.exitFullscreen();
 }
+let toastT = 0;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1600); }
 
-/* ---------------- الأصوات (مولّدة، بدون ملفات) ---------------- */
+/* ---------------- الأصوات ---------------- */
 const AU = {
   ctx: null, master: null, lastEat: 0, boostNode: null,
   init() {
@@ -42,6 +54,11 @@ const AU = {
   },
   click() { this.tone(660, 0.07, 'triangle', 0.15); },
   eat(v) { const n = performance.now(); if (n - this.lastEat < 45) return; this.lastEat = n; const f = 520 + Math.random() * 380 + Math.min(400, v * 60); this.tone(f, 0.06, 'sine', v > 2 ? 0.16 : 0.07, f * 1.5); },
+  coin() { this.tone(1320, 0.07, 'square', 0.06); this.tone(1760, 0.12, 'square', 0.06, null, 0.06); },
+  gem() { [1046, 1318, 1568, 2093].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.1, null, i * 0.05)); },
+  power() { this.tone(440, 0.25, 'sawtooth', 0.08, 1320); },
+  shield() { this.tone(300, 0.3, 'triangle', 0.15, 900); },
+  buy() { [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.14, 'triangle', 0.12, null, i * 0.07)); },
   kill(s) { [523, 659, 784, 1046].slice(0, 2 + Math.min(2, s)).forEach((f, i) => this.tone(f, 0.16, 'square', 0.08, null, i * 0.07)); },
   rank() { this.tone(880, 0.12, 'triangle', 0.12); this.tone(1320, 0.18, 'triangle', 0.1, null, 0.09); },
   die() { this.tone(330, 0.6, 'sawtooth', 0.15, 60); this.tone(220, 0.7, 'square', 0.06, 50, 0.05); },
@@ -63,51 +80,127 @@ const AU = {
   }
 };
 
-/* ---------------- اللغة ---------------- */
-function applyLang() {
-  document.documentElement.lang = save.lang; document.documentElement.dir = save.lang === 'ar' ? 'rtl' : 'ltr';
-  document.querySelectorAll('[data-t]').forEach(el => { el.textContent = T(el.dataset.t); });
-  $('#name').placeholder = T('namePh');
-  $('#hint').textContent = isTouch ? T('hintTouch') : T('hintDesk');
-  renderSkin(); renderUpdate(); renderMenuStats();
+/* ---------------- رسم معاينة الشكل ---------------- */
+const waiting = new Set();
+function whenLoaded(spr, cb) {
+  if (!spr.img || spr.ready()) return;
+  for (const im of [spr.head, spr.body, spr.tail]) if (!imgReady(im)) { const prev = im.onload; im.onload = () => { if (prev) prev(); cb(); }; }
 }
-
-/* ---------------- اختيار الشكل ---------------- */
-let skinIdx = Math.max(0, SKINS.findIndex(s => s.id === save.skin));
-function renderSkin() {
-  const sk = SKINS[skinIdx], c = $('#skinPrev'), g = c.getContext('2d');
-  const W = c.width, H = c.height;
-  g.clearRect(0, 0, W, H);
+function drawSkinPreview(c, id, lvl, wave) {
+  const g = c.getContext('2d'), W = c.width, H = c.height;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
   g.fillStyle = save.theme === 'dark' ? '#0d0c0b' : '#eef0f8'; g.fillRect(0, 0, W, H);
   g.strokeStyle = save.theme === 'dark' ? 'rgba(212,175,55,.08)' : 'rgba(110,130,190,.18)'; g.lineWidth = 1; g.beginPath();
   for (let x = 0; x < W; x += 20) { g.moveTo(x, 0); g.lineTo(x, H); } for (let y = 0; y < H; y += 20) { g.moveTo(0, y); g.lineTo(W, y); } g.stroke();
-  const spr = skinSprites(sk.id), r = 22, n = 34, ph = performance.now() / 400;
-  const pts = []; for (let i = 0; i < n; i++) { const x = 40 + i * 10.5; pts.push({ x, y: H / 2 + Math.sin(i * 0.28 - ph) * 16 }); }
-  // الراس على اليمين
-  for (let i = 0; i < n; i++) { const p = pts[i], k = i < 6 ? 0.55 + i / 6 * 0.45 : 1, rr = r * k; g.drawImage(spr.arr[(n - 1 - i) % spr.arr.length], p.x - rr, p.y - rr, rr * 2, rr * 2); }
-  const h = pts[n - 1], a = Math.atan2(h.y - pts[n - 2].y, h.x - pts[n - 2].x), hr = r * 1.1;
-  g.drawImage(spr.arr[0], h.x - hr, h.y - hr, hr * 2, hr * 2);
-  const big = sk.eye === 'big', er = r * (big ? 0.46 : 0.34), sep = big ? 0.75 : 0.62;
-  for (const s of [-1, 1]) {
-    const ex = h.x + Math.cos(a + s * sep) * r * 0.5, ey = h.y + Math.sin(a + s * sep) * r * 0.5;
-    g.fillStyle = '#fff'; g.beginPath(); g.arc(ex, ey, er, 0, 6.28); g.fill(); g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 1.5; g.stroke();
-    g.fillStyle = big ? '#e3102e' : '#151515'; g.beginPath(); g.arc(ex + Math.cos(a) * er * 0.4, ey + Math.sin(a) * er * 0.4, er * 0.5, 0, 6.28); g.fill();
+  const spr = skinSprites(id), sk = spr.sk, r = H * 0.27, ph = wave != null ? wave : 0;
+  const n = Math.max(6, Math.floor((W - r * 3.2) / (r * 0.62)));
+  const pts = []; for (let i = 0; i < n; i++) pts.push({ x: r * 1.2 + i * r * 0.62, y: H / 2 + Math.sin(i * 0.33 - ph) * H * 0.14 });
+  if (lvl >= 2) { for (let i = 0; i < n; i += 2) { const p = pts[i]; g.drawImage(spr.glow, p.x - r * 1.9, p.y - r * 1.9, r * 3.8, r * 3.8); } }
+  if (spr.img) {
+    if (!spr.ready()) { whenLoaded(spr, () => drawSkinPreview(c, id, lvl, wave)); g.fillStyle = sk.food; for (const p of pts) { g.beginPath(); g.arc(p.x, p.y, r, 0, 6.28); g.fill(); } return; }
+    const B = spr.body, k = 2 * r / Math.max(B.naturalWidth, B.naturalHeight);
+    for (let i = 0; i < n - 1; i++) {
+      const p = pts[i], q = pts[i + 1], a = Math.atan2(q.y - p.y, q.x - p.x), img = i === 0 ? spr.tail : B, t = i < 4 ? 0.6 + i * 0.1 : 1;
+      const iw = img.naturalWidth * k * t, ih = img.naturalHeight * k * t;
+      g.save(); g.translate(p.x, p.y); g.rotate(a); g.drawImage(img, -iw / 2, -ih / 2, iw, ih); g.restore();
+    }
+    const h = pts[n - 1], a = Math.atan2(h.y - pts[n - 2].y, h.x - pts[n - 2].x), Hd = spr.head, kh = k * 1.06;
+    g.save(); g.translate(h.x, h.y); g.rotate(a); g.drawImage(Hd, r * 1.02 - Hd.naturalWidth * kh, -Hd.naturalHeight * kh / 2, Hd.naturalWidth * kh, Hd.naturalHeight * kh); g.restore();
+  } else {
+    for (let i = 0; i < n; i++) { const p = pts[i], t = i < 6 ? 0.55 + i / 6 * 0.45 : 1, rr = r * t; g.drawImage(spr.arr[(n - 1 - i) % spr.arr.length], p.x - rr, p.y - rr, rr * 2, rr * 2); }
+    const h = pts[n - 1], a = Math.atan2(h.y - pts[n - 2].y, h.x - pts[n - 2].x), hr = r * 1.1;
+    g.drawImage(spr.arr[0], h.x - hr, h.y - hr, hr * 2, hr * 2);
+    const big = sk.eye === 'big', er = r * (big ? 0.46 : 0.34), sep = big ? 0.75 : 0.62;
+    for (const s of [-1, 1]) {
+      const ex = h.x + Math.cos(a + s * sep) * r * 0.5, ey = h.y + Math.sin(a + s * sep) * r * 0.5;
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(ex, ey, er, 0, 6.28); g.fill(); g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 1.5; g.stroke();
+      g.fillStyle = big ? '#e3102e' : '#151515'; g.beginPath(); g.arc(ex + Math.cos(a) * er * 0.4, ey + Math.sin(a) * er * 0.4, er * 0.5, 0, 6.28); g.fill();
+    }
   }
-  if (!unlockedSkin(sk)) { g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 0, W, H); g.font = '900 34px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🔒', W / 2, H / 2); }
-  const name = sk.name[save.lang] || sk.name.ar;
-  $('#skInfo').innerHTML = unlockedSkin(sk) ? `${name} <span style="color:var(--mute);font-size:12px">(${skinIdx + 1}/${SKINS.length})</span>`
-    : `${name} <div class="lock">🔒 ${T('needPts')} ${sk.cost.toLocaleString()} ${T('pts')}</div>`;
-  $('#btnPlay').disabled = false;
+  if (lvl >= 3) { g.fillStyle = '#ffe58a'; for (let i = 0; i < 8; i++) { const p = pts[(i * 3) % n]; g.beginPath(); g.arc(p.x + Math.sin(i * 7) * r, p.y - r * 1.1 + Math.cos(i * 5) * 4, 2.2, 0, 6.28); g.fill(); } }
 }
-function moveSkin(d) {
+
+/* ---------------- اللغة + القائمة ---------------- */
+function applyLang() {
+  document.documentElement.lang = save.lang; document.documentElement.dir = save.lang === 'ar' ? 'rtl' : 'ltr';
+  $$('[data-t]').forEach(el => { el.textContent = T(el.dataset.t); });
+  $('#name').placeholder = T('namePh');
+  $('#hint').textContent = isTouch ? T('hintTouch') : T('hintDesk');
+  renderMenu(); renderUpdate();
+}
+function renderMenu() {
+  $('#mCoins').textContent = Math.floor(save.coins).toLocaleString(); $('#mGems').textContent = save.gems; $('#mBest').textContent = save.best.toLocaleString();
+  $$('.wCoins').forEach(e => e.textContent = Math.floor(save.coins).toLocaleString()); $$('.wGems').forEach(e => e.textContent = save.gems);
+  const sk = skinById(save.skin), lv = lvOf(sk.id);
+  $('#skName').textContent = skName(sk) + (lv ? ' ' + '★'.repeat(lv) : '');
+  const fu = flagUrl(save.flag); const fi = $('#flagImg'); if (fu) { fi.src = fu; fi.style.visibility = ''; } else fi.style.visibility = 'hidden';
+}
+let menuWave = 0;
+$('#skinPrev').onclick = () => openShop();
+
+/* ---------------- المتجر ---------------- */
+let shopTab = 'all';
+const TABS = ['all', 'common', 'rare', 'epic', 'legend', 'pattern'];
+function openShop() { AU.init(); AU.click(); renderShop(); $('#shopOv').classList.add('on'); }
+$('#btnShop').onclick = openShop;
+function renderShop() {
+  renderMenu();
+  const tabs = $('#shopTabs'); tabs.innerHTML = '';
+  for (const t of TABS) {
+    const b = document.createElement('button'); b.textContent = t === 'all' ? T('all') : RARITY[t][save.lang] || RARITY[t].ar;
+    if (t !== 'all') b.style.color = shopTab === t ? '' : RARITY[t].c;
+    if (shopTab === t) b.className = 'on'; b.onclick = () => { shopTab = t; AU.click(); renderShop(); }; tabs.appendChild(b);
+  }
+  const grid = $('#shopGrid'); grid.innerHTML = '';
+  const order = { common: 1, rare: 2, epic: 3, legend: 4, pattern: 0 };
+  const list = SKINS.filter(s => shopTab === 'all' || s.rarity === shopTab).sort((a, b) => (owns(b.id) - owns(a.id)) || (order[a.rarity] - order[b.rarity]) || (a.cost - b.cost));
+  for (const sk of list) {
+    const own = owns(sk.id), lv = lvOf(sk.id), eq = save.skin === sk.id, R = RARITY[sk.rarity];
+    const d = document.createElement('div'); d.className = 'sk' + (eq ? ' eq' : '');
+    const c = document.createElement('canvas'); c.width = 300; c.height = 128; d.appendChild(c);
+    d.insertAdjacentHTML('beforeend', `<div class="nm">${skName(sk)}</div><div class="rr" style="color:${R.c}">${R[save.lang] || R.ar}</div><div class="st">${own ? '★'.repeat(lv) + '<span style="opacity:.25">' + '★'.repeat(3 - lv) + '</span>' : ''}</div>`);
+    const b2 = document.createElement('div'); b2.className = 'b2';
+    if (!own) {
+      const bb = document.createElement('button'); bb.className = 'bBuy';
+      bb.textContent = `${T('buy')} ${sk.cost.toLocaleString()}🪙${sk.gems ? ' + ' + sk.gems + '💎' : ''}`;
+      bb.disabled = save.coins < sk.cost || save.gems < (sk.gems || 0);
+      bb.onclick = () => buySkin(sk); b2.appendChild(bb);
+    } else {
+      const be = document.createElement('button'); be.className = 'bEq'; be.textContent = eq ? T('equipped') : T('equip');
+      be.onclick = () => { save.skin = sk.id; persist(); AU.click(); renderShop(); }; b2.appendChild(be);
+      const bu = document.createElement('button'); bu.className = 'bUp';
+      if (lv >= 3) { bu.textContent = T('maxLv'); bu.disabled = true; }
+      else { bu.textContent = `⭐ ${LV_GEMS[lv]}💎`; bu.disabled = save.gems < LV_GEMS[lv]; bu.title = T('upgrade'); bu.onclick = () => upgradeSkin(sk); }
+      b2.appendChild(bu);
+    }
+    d.appendChild(b2); grid.appendChild(d);
+    drawSkinPreview(c, sk.id, own ? lv : 0, 0.5);
+  }
+  $('#shopLv').textContent = `${T('upgrade')}: ${T('lv1')} · ${T('lv2')} · ${T('lv3')}`;
+}
+function buySkin(sk) {
+  if (save.coins < sk.cost || save.gems < (sk.gems || 0)) { toast(T('notEnough')); return; }
+  save.coins -= sk.cost; save.gems -= sk.gems || 0; save.owned.push(sk.id); save.skin = sk.id; persist();
+  AU.init(); AU.buy(); toast(T('bought')); renderShop();
+}
+function upgradeSkin(sk) {
+  const lv = lvOf(sk.id); if (lv >= 3) return;
+  if (save.gems < LV_GEMS[lv]) { toast(T('notEnough')); return; }
+  save.gems -= LV_GEMS[lv]; save.lv[sk.id] = lv + 1; persist(); AU.init(); AU.buy(); toast(T('upgraded') + ' ' + '★'.repeat(lv + 1)); renderShop();
+}
+
+/* ---------------- الأعلام ---------------- */
+$('#btnFlag').onclick = () => {
   AU.init(); AU.click();
-  skinIdx = (skinIdx + d + SKINS.length) % SKINS.length;
-  if (unlockedSkin(SKINS[skinIdx])) { save.skin = SKINS[skinIdx].id; persist(); }
-  renderSkin();
-}
-$('#skPrev').onclick = () => moveSkin(save.lang === 'ar' ? 1 : -1);
-$('#skNext').onclick = () => moveSkin(save.lang === 'ar' ? -1 : 1);
-function renderMenuStats() { $('#mBest').textContent = save.best.toLocaleString(); $('#mPts').textContent = Math.floor(save.pts).toLocaleString(); }
+  const g = $('#flagGrid'); g.innerHTML = '';
+  for (const [id, ar, en] of FLAGS) {
+    const b = document.createElement('button'); if (save.flag === id) b.className = 'on';
+    const u = flagUrl(id); b.innerHTML = (u ? `<img src="${u}" alt="">` : '<div style="height:44px;font-size:26px">🏳️</div>') + (save.lang === 'ar' ? ar : en);
+    b.onclick = () => { save.flag = id; persist(); AU.click(); renderMenu(); $('#flagOv').classList.remove('on'); };
+    g.appendChild(b);
+  }
+  $('#flagOv').classList.add('on');
+};
 
 /* ---------------- الإعدادات ---------------- */
 const SETTINGS = [
@@ -127,7 +220,7 @@ function renderSettings() {
     const seg = document.createElement('div'); seg.className = 'seg';
     for (const [v, l] of opts) {
       const b = document.createElement('button'); b.textContent = TXT.ar[l] ? T(l) : l; if (save[key] == v) b.className = 'on';
-      b.onclick = () => { AU.init(); save[key] = v; persist(); AU.click(); if (key === 'lang') applyLang(); if (key === 'theme') renderSkin(); renderSettings(); };
+      b.onclick = () => { AU.init(); save[key] = v; persist(); AU.click(); if (key === 'lang') applyLang(); if (key === 'quality') resize(); renderSettings(); };
       seg.appendChild(b);
     }
     row.appendChild(seg); box.appendChild(row);
@@ -135,9 +228,9 @@ function renderSettings() {
 }
 $('#btnSet').onclick = () => { AU.init(); AU.click(); renderSettings(); $('#setOv').classList.add('on'); };
 $('#btnAbout').onclick = () => { AU.init(); AU.click(); $('#aVer').textContent = 'v' + appVersion(); $('#aboutOv').classList.add('on'); };
-document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { AU.click(); b.closest('.ov').classList.remove('on'); });
+$$('[data-close]').forEach(b => b.onclick = () => { AU.click(); b.closest('.ov').classList.remove('on'); });
 
-/* ---------------- اللعبة والحلقة ---------------- */
+/* ---------------- الشاشة ---------------- */
 const cv = $('#cv'), ctx = cv.getContext('2d');
 let W = 0, H = 0, DPR = 1;
 function resize() {
@@ -146,105 +239,181 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 
-let G = null, demo = null, paused = false, mode = 'menu';
+/* ---------------- الجلسات ---------------- */
+// S = { kind: solo|local|arcade|host|client, G, net, views:[{pid,cam}], respawnAt:{} }
+let S = null, demo = null, demoCam = { x: 0, y: 0, z: 0 }, paused = false;
 const BOTS = { few: 12, normal: 22, many: 34 }, DIFF = { easy: 0.25, mid: 0.5, hard: 0.85 };
-
-function newDemo() {
-  demo = new Game({ bots: 20, skill: 0.6, name: 'IBRA', skin: SKINS[(Math.random() * SKINS.length) | 0].id });
-  const p = demo.player; p.ai = { t: 0, skill: 0.9, aggro: 0.5, wander: 0 }; p.mass = 300 + Math.random() * 400;
-}
+function newDemo() { demo = new Game({ bots: 22, skill: 0.6, humans: [] }); }
 newDemo();
+const myName = () => ($('#name').value || '').trim().slice(0, 16) || (save.lang === 'ar' ? 'إبرا' : 'IBRA');
+function me() { return { name: myName(), skin: save.skin, flag: save.flag, lvl: lvOf(save.skin) }; }
+function freeSkins(n, avoid) { const pool = SKINS.filter(s => s.id !== avoid).map(s => s.id).sort(() => Math.random() - 0.5); return pool.slice(0, n); }
 
-function startGame() {
-  AU.init(); AU.click();
-  const name = ($('#name').value || '').trim().slice(0, 16) || (save.lang === 'ar' ? 'إبرا' : 'IBRA');
-  save.name = name; if (!unlockedSkin(SKINS[skinIdx])) { skinIdx = Math.max(0, SKINS.findIndex(s => s.id === save.skin && unlockedSkin(s))); }
-  save.skin = SKINS[skinIdx].id; persist();
-  G = new Game({ name, skin: save.skin, bots: BOTS[save.bots] || 22, skill: DIFF[save.diff] != null ? DIFF[save.diff] : 0.5 });
-  window.G = G; paused = false; mode = 'play'; input.ang = null; input.boost = false;
-  $('#menu').classList.add('hide'); $('#hud').classList.remove('hide');
-  $('#deadOv').classList.remove('on'); $('#pauseOv').classList.remove('on');
+function enterGame() {
+  paused = false; input.ang = null; input.boost = false;
+  $('#menu').classList.add('hide'); $('#hud').classList.remove('hide'); $('#tvLobby').classList.remove('on');
+  $$('.ov').forEach(o => o.classList.remove('on'));
+  const multi = S.views.length > 1;
+  $('#stats').classList.toggle('hide', multi); $('#mini').classList.toggle('hide', multi);
+  $('#roomTag').style.display = S.kind === 'host' || S.kind === 'client' ? 'block' : 'none';
+  document.body.classList.toggle('multi', multi);
   const h = $('#hint'); h.classList.remove('off'); clearTimeout(h._t); h._t = setTimeout(() => h.classList.add('off'), 5000);
+  if (multi) h.classList.add('off');
 }
+function startSolo() {
+  AU.init(); AU.click(); save.name = myName(); persist();
+  const G = new Game({ humans: [Object.assign({ pid: 1 }, me())], bots: BOTS[save.bots] || 22, skill: DIFF[save.diff] != null ? DIFF[save.diff] : 0.5 });
+  S = { kind: 'solo', G, views: [{ pid: 1, cam: camAt(G.humans[0]) }], respawnAt: {} };
+  enterGame();
+}
+function startLocal(np) {
+  AU.init(); AU.click(); save.name = myName(); persist();
+  const others = freeSkins(np, save.skin);
+  const humans = [];
+  for (let p = 1; p <= np; p++) humans.push(p === 1 ? Object.assign({ pid: 1 }, me()) : { pid: p, name: T('player') + ' ' + p, skin: others[p], flag: 'none', lvl: 0 });
+  const G = new Game({ humans, bots: Math.max(8, (BOTS[save.bots] || 22) - 6), skill: DIFF[save.diff] != null ? DIFF[save.diff] : 0.5, respawn: true });
+  S = { kind: 'local', G, views: humans.map(h => ({ pid: h.pid, cam: camAt(G.humans.find(w => w.pid === h.pid)) })), respawnAt: {} };
+  enterGame();
+}
+const camAt = w => ({ x: w ? w.x : 0, y: w ? w.y : 0, z: 0 });
 function toMenu() {
-  AU.boost(false); G = null; window.G = null; mode = 'menu'; paused = false;
-  $('#hud').classList.add('hide'); $('#deadOv').classList.remove('on'); $('#pauseOv').classList.remove('on'); $('#menu').classList.remove('hide');
-  renderSkin(); renderMenuStats();
+  AU.boost(false);
+  if (S && S.net) { try { S.net.close(); } catch (e) { } }
+  S = null; paused = false;
+  $('#hud').classList.add('hide'); $$('.ov').forEach(o => o.classList.remove('on'));
+  if (arcade.on) { showTvLobby(); return; }
+  $('#menu').classList.remove('hide'); renderMenu();
 }
 function togglePause(force) {
-  if (mode !== 'play' || !G || G.state !== 'play') return;
+  if (!S || S.kind === 'host' || S.kind === 'client') return; // أونلاين ما يتوقف
+  const P = myWorm(); if (S.kind === 'solo' && (!P || !P.alive)) return;
   paused = force != null ? force : !paused; $('#pauseOv').classList.toggle('on', paused); if (paused) AU.boost(false);
 }
-$('#btnPlay').onclick = startGame; $('#btnAgain').onclick = startGame; $('#btnMenu').onclick = toMenu; $('#btnQuit').onclick = toMenu;
-$('#btnResume').onclick = () => togglePause(false); $('#btnPause').onclick = () => togglePause(true); $('#btnFs').onclick = toggleFs;
+$('#btnPlay').onclick = startSolo;
+$('#btnAgain').onclick = () => playAgain();
+$('#btnMenu').onclick = toMenu; $('#btnQuit').onclick = toMenu;
+$('#btnResume').onclick = () => togglePause(false); $('#btnPause').onclick = () => { if (S && (S.kind === 'host' || S.kind === 'client')) toMenu(); else togglePause(true); };
+$('#btnFs').onclick = toggleFs;
+$('#btnLocal').onclick = () => { AU.init(); AU.click(); $('#locOv').classList.add('on'); };
+$$('[data-np]').forEach(b => b.onclick = () => startLocal(+b.dataset.np));
 $('#name').value = save.name || '';
-$('#name').addEventListener('keydown', e => { if (e.key === 'Enter') startGame(); e.stopPropagation(); });
+$('#name').addEventListener('keydown', e => { if (e.key === 'Enter') startSolo(); e.stopPropagation(); });
 
-function fmtTime(s) { s = Math.floor(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
-function onDead() {
+function myWorm() {
+  if (!S) return null;
+  if (S.kind === 'client') return S.G ? S.G.player : null;
+  return S.G.humans.find(w => w.pid === 1) || null;
+}
+function playAgain() {
+  $('#deadOv').classList.remove('on');
+  if (!S) return startSolo();
+  if (S.kind === 'solo') return startSolo();
+  if (S.kind === 'host') { const w = S.G.addHuman(Object.assign({ pid: 1 }, me())); S.views[0].cam = camAt(w); return; }
+  if (S.kind === 'client') { S.net.me = me(); S.net.join(); return; }
+}
+
+/* ---------------- الموت والأرباح ---------------- */
+function fmtTime(s) { s = Math.floor(s); return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'); }
+function earn(peak, kills, coins, gems) {
+  const earned = coins * 5 + Math.floor(peak / 4) + kills * 10;
+  save.coins += earned; save.gems += gems; save.games++;
+  const len = Math.floor(peak * 10), newBest = len > save.best; if (newBest) save.best = len;
+  persist(); return { earned, len, newBest };
+}
+function showDeath(st, killer, coins, gems, time) {
   AU.boost(false); AU.die();
-  const st = G.stats, len = Math.floor(st.peak * 10);
-  const earned = Math.floor(st.peak) + st.kills * 20;
-  const before = SKINS.filter(unlockedSkin).length;
-  save.pts += earned; save.games++;
-  const newBest = len > save.best; if (newBest) save.best = len;
-  persist();
-  const unlockedNow = SKINS.filter(unlockedSkin).slice(before);
-  $('#dWhy').textContent = st.killer ? `${T('killedBy')} «${st.killer}»` : T('hitWall');
-  $('#dLen').textContent = len.toLocaleString(); $('#dKills').textContent = st.kills; $('#dRank').textContent = st.bestRank < 99 ? '#' + st.bestRank : '-';
-  $('#dTime').textContent = fmtTime(G.deadAt);
-  let extra = `${T('earned')} +${earned.toLocaleString()} ${T('pts')}`;
-  if (newBest) extra = T('newBest') + ' · ' + extra;
-  if (unlockedNow.length) extra += ` · 🎉 ${T('newSkin')} ${unlockedNow.map(s => s.name[save.lang] || s.name.ar).join('، ')}`;
+  const r = earn(st.peak, st.kills, coins, gems);
+  $('#dWhy').textContent = killer ? `${T('killedBy')} «${killer}»` : T('hitWall');
+  $('#dLen').textContent = r.len.toLocaleString(); $('#dKills').textContent = st.kills; $('#dRank').textContent = st.bestRank < 99 ? '#' + st.bestRank : '-';
+  $('#dTime').textContent = fmtTime(time);
+  let extra = `${T('earned')} +${r.earned.toLocaleString()} 🪙` + (gems ? ` · +${gems} 💎` : '');
+  if (r.newBest) extra = T('newBest') + ' · ' + extra;
   $('#dExtra').textContent = extra;
-  setTimeout(() => { if (G && G.state === 'dead') $('#deadOv').classList.add('on'); }, 900);
+  setTimeout(() => { if (S && !(myWorm() && myWorm().alive)) $('#deadOv').classList.add('on'); }, 900);
 }
 
 /* ---------------- الواجهة أثناء اللعب ---------------- */
 let hudT = 0;
-function updateHUD() {
-  const P = G.player;
-  $('#sLen').textContent = (P.alive ? P.len : Math.floor(G.stats.peak * 10)).toLocaleString();
-  $('#sMore').textContent = `${T('kills')}: ${G.stats.kills} · ${T('rank')}: ${G.rank || '-'}/${G.total || 0}`;
-  let h = `<h4>${T('leaderboard')}</h4>`;
-  G.board.forEach((w, i) => { h += `<div class="l${w.player ? ' me' : ''}"><span>${i + 1}. ${esc(w.name)}</span><b>${w.len.toLocaleString()}</b></div>`; });
-  if (P.alive && G.rank > 10) h += `<div class="l me"><span>${G.rank}. ${esc(P.name)}</span><b>${P.len.toLocaleString()}</b></div>`;
-  $('#board').innerHTML = h;
-  // الخريطة الصغيرة
-  const m = $('#mini'), g = m.getContext('2d'), S = m.width, k = S / 2 / WORLD_R;
-  g.clearRect(0, 0, S, S);
-  g.fillStyle = 'rgba(14,12,10,.55)'; g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 2, 0, 6.28); g.fill();
-  g.strokeStyle = 'rgba(229,40,62,.8)'; g.lineWidth = 3; g.stroke();
-  for (const w of G.worms) {
-    if (!w.alive || w.player || w.mass < 300) continue;
-    g.fillStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.arc(S / 2 + w.x * k, S / 2 + w.y * k, 2 + Math.min(6, w.mass / 600), 0, 6.28); g.fill();
-  }
-  if (P.alive) { g.fillStyle = '#f5d77a'; g.beginPath(); g.arc(S / 2 + P.x * k, S / 2 + P.y * k, 7, 0, 6.28); g.fill(); g.strokeStyle = '#000'; g.lineWidth = 2; g.stroke(); }
-}
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function isMine(w) { return S && (S.kind === 'client' ? w === S.G.player : !!w.pid); }
+function updateHUD() {
+  const G = S.G, P = myWorm();
+  if (S.views.length === 1) {
+    const st = P ? P.stats : null;
+    $('#sLen').textContent = (P && P.alive ? P.len : st ? Math.floor(st.peak * 10) : 0).toLocaleString();
+    $('#sMore').textContent = `${T('kills')}: ${P ? P.stats.kills : 0} · ${T('rank')}: ${P && P.rank ? P.rank : '-'}/${G.total || 0} · 🪙 ${P ? P.coins : 0}` + (P && P.gems ? ` · 💎 ${P.gems}` : '');
+    let pw = '';
+    if (P && P.alive && P.shield) pw += `<div style="color:#8fd4ff">🛡️ ${T('pShield').replace(/[🛡️!]/g, '').trim()}</div>`;
+    if (P && P.alive && P.magnetT > 0) pw += `<div style="color:#ff8a95">🧲 ${Math.ceil(P.magnetT)}</div>`;
+    $('#pw').innerHTML = pw;
+  } else $('#pw').innerHTML = '';
+  let h = `<h4>${T('leaderboard')}</h4>`;
+  G.board.forEach((w, i) => { const fu = flagUrl(w.flag); h += `<div class="l${isMine(w) ? ' me' : ''}"><span>${i + 1}. ${fu ? `<img src="${fu}" style="width:16px;height:11px;vertical-align:middle;border-radius:2px"> ` : ''}${esc(w.name)}</span><b>${w.len.toLocaleString()}</b></div>`; });
+  if (P && P.alive && P.rank > 10) h += `<div class="l me"><span>${P.rank}. ${esc(P.name)}</span><b>${P.len.toLocaleString()}</b></div>`;
+  $('#board').innerHTML = h;
+  if (S.kind === 'host') $('#roomTag').innerHTML = `${T('room')}: <bdi dir="ltr">${S.code}</bdi> · 👥 ${Object.keys(S.net.clients).length + 1}`;
+  if (S.kind === 'client') $('#roomTag').innerHTML = `${T('room')}: <bdi dir="ltr">${esc(S.code)}</bdi>`;
+  if (S.views.length === 1) {
+    const m = $('#mini'), g = m.getContext('2d'), SZ = m.width, k = SZ / 2 / WORLD_R;
+    g.clearRect(0, 0, SZ, SZ);
+    g.fillStyle = 'rgba(14,12,10,.55)'; g.beginPath(); g.arc(SZ / 2, SZ / 2, SZ / 2 - 2, 0, 6.28); g.fill();
+    g.strokeStyle = 'rgba(229,40,62,.8)'; g.lineWidth = 3; g.stroke();
+    for (const w of G.worms) {
+      if (!w.alive || w === P || (w.mass < 300 && !w.human)) continue;
+      g.fillStyle = w.human ? 'rgba(58,168,255,.9)' : 'rgba(255,255,255,.45)'; g.beginPath(); g.arc(SZ / 2 + w.x * k, SZ / 2 + w.y * k, 2 + Math.min(6, w.mass / 600), 0, 6.28); g.fill();
+    }
+    if (P && P.alive) { g.fillStyle = '#f5d77a'; g.beginPath(); g.arc(SZ / 2 + P.x * k, SZ / 2 + P.y * k, 7, 0, 6.28); g.fill(); g.strokeStyle = '#000'; g.lineWidth = 2; g.stroke(); }
+  }
+}
+// أجزاء الشاشة للعب الجماعي
+function layout(n) {
+  if (n <= 1) return [{ x: 0, y: 0, w: W, h: H }];
+  if (n === 2) return W >= H ? [{ x: 0, y: 0, w: W / 2, h: H }, { x: W / 2, y: 0, w: W / 2, h: H }] : [{ x: 0, y: 0, w: W, h: H / 2 }, { x: 0, y: H / 2, w: W, h: H / 2 }];
+  const a = []; for (let i = 0; i < n; i++) a.push({ x: (i % 2) * W / 2, y: Math.floor(i / 2) * H / 2, w: W / 2, h: H / 2 }); return a;
+}
+function drawViewHud(vp, w, pid, G) {
+  const pad = 10, col = arcade.on && arcade.players[pid] ? arcade.players[pid].color : ['#f5d77a', '#f5d77a', '#3ad1f0', '#ff8a1f', '#b05bff'][pid];
+  ctx.save(); ctx.beginPath(); ctx.rect(vp.x, vp.y, vp.w, vp.h); ctx.clip();
+  ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.strokeRect(vp.x + 1.5, vp.y + 1.5, vp.w - 3, vp.h - 3);
+  const name = w ? w.name : (arcade.players[pid] || {}).name || T('player') + ' ' + pid;
+  ctx.font = '900 18px "Cairo", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  const txt = `${name}  ${w && w.alive ? w.len.toLocaleString() : ''}` + (w && w.alive && w.shield ? '  🛡️' : '') + (w && w.alive && w.magnetT > 0 ? '  🧲' + Math.ceil(w.magnetT) : '');
+  const tw = ctx.measureText(txt).width;
+  ctx.fillStyle = 'rgba(14,12,10,.7)'; ctx.fillRect(vp.x + pad, vp.y + pad, tw + 20, 32);
+  ctx.fillStyle = col; ctx.fillText(txt, vp.x + pad + 10, vp.y + pad + 4);
+  const ra = S.respawnAt[pid];
+  if ((!w || !w.alive) && ra) {
+    ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(vp.x, vp.y, vp.w, vp.h);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.font = '900 30px "Cairo", sans-serif';
+    ctx.fillText(`${T('respawnIn')} ${Math.max(1, Math.ceil(ra - G.t))}`, vp.x + vp.w / 2, vp.y + vp.h / 2);
+  }
+  ctx.restore();
+}
 
 /* ---------------- التحكم ---------------- */
 const input = { ang: null, boost: false, keys: {}, mx: 0, my: 0, mouse: false };
 addEventListener('mousemove', e => { input.mouse = true; input.mx = e.clientX; input.my = e.clientY; });
-cv.addEventListener('mousedown', e => { AU.init(); if (mode === 'play') input.boost = true; });
+cv.addEventListener('mousedown', () => { AU.init(); if (S) input.boost = true; });
 addEventListener('mouseup', () => { input.boost = false; });
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('keydown', e => {
+  if (arcade.on && !e.isTrusted) return;
   input.keys[e.code] = true;
   if (e.code === 'Space') { input.boost = true; e.preventDefault(); }
-  if (e.code === 'Escape' || e.code === 'KeyP') { if ($('#setOv').classList.contains('on') || $('#aboutOv').classList.contains('on')) { $('#setOv').classList.remove('on'); $('#aboutOv').classList.remove('on'); } else togglePause(); }
+  if (/^Arrow/.test(e.code) && S) e.preventDefault();
+  if (arcade.on) { arcadeKey(1, e.code, true); return; }
+  if (e.code === 'Escape' || e.code === 'KeyP') { const o = [...$$('.ov.on')].find(x => x.id !== 'deadOv' && x.id !== 'pauseOv'); if (o) o.classList.remove('on'); else togglePause(); }
   if (e.code === 'F11') { e.preventDefault(); toggleFs(); }
-  if (e.code === 'Enter' && mode === 'menu' && document.activeElement !== $('#name')) startGame();
-  if (e.code === 'Enter' && G && G.state === 'dead' && $('#deadOv').classList.contains('on')) startGame();
+  if (e.code === 'Enter' && !S && !$$('.ov.on').length && document.activeElement !== $('#name')) startSolo();
+  if (e.code === 'Enter' && S && $('#deadOv').classList.contains('on')) playAgain();
 });
-addEventListener('keyup', e => { input.keys[e.code] = false; if (e.code === 'Space') input.boost = false; });
+addEventListener('keyup', e => { input.keys[e.code] = false; if (e.code === 'Space') input.boost = false; if (arcade.on) arcadeKey(1, e.code, false); });
 
-// اللمس
 const stick = $('#stick'), stickDot = stick.querySelector('i');
 let stickId = null, sx = 0, sy = 0, boostTouch = null;
 cv.addEventListener('touchstart', e => {
   AU.init();
-  if (mode !== 'play') return;
+  if (!S) return;
   for (const t of e.changedTouches) {
     if (save.ctrl === 'follow') {
       if (stickId === null) { stickId = t.identifier; input.ang = Math.atan2(t.clientY - H / 2, t.clientX - W / 2); }
@@ -278,75 +447,242 @@ bb.addEventListener('touchstart', e => { e.preventDefault(); AU.init(); input.bt
 bb.addEventListener('touchend', e => { e.preventDefault(); input.btnBoost = false; bb.classList.remove('on'); });
 bb.addEventListener('touchcancel', () => { input.btnBoost = false; bb.classList.remove('on'); });
 
-function readControls(dt) {
-  const P = G.player; if (!P.alive) return;
-  let ang = null, boost = input.boost || !!input.btnBoost;
-  // يد التحكم
-  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-  for (const gp of pads) {
-    if (!gp) continue;
+function keyAng(U, D, L, R) {
+  if (!(U || D || L || R)) return null;
+  const x = (R ? 1 : 0) - (L ? 1 : 0), y = (D ? 1 : 0) - (U ? 1 : 0);
+  return x || y ? Math.atan2(y, x) : null;
+}
+// يرجع {ang, boost} لكل لاعب محلي
+function controlsFor(pid, np) {
+  const k = input.keys; let ang = null, boost = false;
+  const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
+  const padOf = p => { if (np === 1) return pads; const order = np === 2 ? [2] : [3, 4]; const i = order.indexOf(p); return i >= 0 && pads[i] ? [pads[i]] : []; };
+  for (const gp of padOf(pid)) {
     const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
     if (Math.hypot(ax, ay) > 0.35) ang = Math.atan2(ay, ax);
     if ((gp.buttons[0] && gp.buttons[0].pressed) || (gp.buttons[7] && gp.buttons[7].value > 0.3) || (gp.buttons[5] && gp.buttons[5].pressed)) boost = true;
-    if (gp.buttons[9] && gp.buttons[9].pressed && !input.padStart) togglePause(); input.padStart = gp.buttons[9] && gp.buttons[9].pressed;
   }
-  // الكيبورد
-  const k = input.keys, L = k.ArrowLeft || k.KeyA, R = k.ArrowRight || k.KeyD, U = k.ArrowUp || k.KeyW, D = k.ArrowDown || k.KeyS;
-  if (L || R || U || D) {
-    if ((U || D) && !(L || R)) ang = U ? -Math.PI / 2 : Math.PI / 2;
-    else if ((U || D) && (L || R)) ang = Math.atan2(U ? -1 : D ? 1 : 0, L ? -1 : 1);
-    else ang = P.want + (R ? 3.4 : -3.4) * dt;
-    input.mouse = false;
+  if (pid === 1) {
+    const a = np === 1 ? keyAng(k.ArrowUp || k.KeyW, k.ArrowDown || k.KeyS, k.ArrowLeft || k.KeyA, k.ArrowRight || k.KeyD) : keyAng(k.KeyW, k.KeyS, k.KeyA, k.KeyD);
+    if (a != null) { ang = a; input.mouse = false; }
+    if (ang == null && input.ang != null && isTouch) ang = input.ang;
+    if (ang == null && input.mouse) {
+      const vp = layout(np)[0]; ang = Math.atan2(input.my - (vp.y + vp.h / 2), input.mx - (vp.x + vp.w / 2));
+    }
+    boost = boost || (np === 1 ? input.boost : (input.boost && !k.Enter)) || !!input.btnBoost || !!k.ShiftLeft;
+  } else if (pid === 2 && np >= 2) {
+    const a = keyAng(k.ArrowUp, k.ArrowDown, k.ArrowLeft, k.ArrowRight); if (a != null) ang = a;
+    boost = boost || !!k.Enter || !!k.NumpadEnter || !!k.ShiftRight || !!k.Numpad0;
   }
-  if (ang == null && input.ang != null && isTouch) ang = input.ang;
-  if (ang == null && input.mouse) ang = Math.atan2(input.my - H / 2, input.mx - W / 2);
-  if (ang != null) P.want = ang;
-  P.boost = boost;
-  AU.boost(P.boosting);
+  return { ang, boost };
+}
+let padStartPrev = false;
+function readControls() {
+  const G = S.G;
+  const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
+  const st = pads.some(p => p.buttons[9] && p.buttons[9].pressed); if (st && !padStartPrev) togglePause(); padStartPrev = st;
+  if (S.kind === 'arcade') {
+    for (const v of S.views) {
+      const w = G.humans.find(h => h.pid === v.pid); if (!w || !w.alive) continue;
+      const a = arcade.input[v.pid] || {}; if (a.ang != null) w.want = a.ang; w.boost = !!a.boost;
+    }
+    return;
+  }
+  const np = S.views.length;
+  for (const v of S.views) {
+    const w = S.kind === 'client' ? G.player : G.humans.find(h => h.pid === v.pid);
+    if (!w || !w.alive) continue;
+    const c = controlsFor(v.pid, np);
+    if (c.ang != null) w.want = c.ang;
+    w.boost = c.boost;
+    if (S.kind === 'client') { S.myAng = w.want; S.myBoost = c.boost; }
+  }
+  const P = myWorm(); AU.boost(!!(P && P.alive && P.boosting && S.views.length === 1));
 }
 
 /* ---------------- الحلقة ---------------- */
-let last = performance.now(), menuSkinT = 0;
+let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const ro = { theme: save.theme, quality: save.quality };
-  if (mode === 'play' && G) {
+  if (S && S.G) {
+    const G = S.G;
     if (!paused) {
-      if (G.state === 'play') readControls(dt);
+      readControls();
+      if (S.kind === 'client') S.net.update(dt, S.myAng || 0, S.myBoost);
       G.step(dt);
-      for (const ev of G.events) {
-        if (ev.type === 'eat') AU.eat(ev.v);
-        else if (ev.type === 'kill') AU.kill(ev.streak);
-        else if (ev.type === 'rank') AU.rank();
-        else if (ev.type === 'dead') onDead();
+      if (S.kind === 'host') S.net.update(dt);
+      handleEvents(G);
+      // رجوع اللاعبين بالجماعي/التلفزيون
+      for (const pid in S.respawnAt) if (G.t >= S.respawnAt[pid]) {
+        delete S.respawnAt[pid];
+        const info = S.kind === 'arcade' ? arcadeHuman(+pid) : S.lastInfo && S.lastInfo[pid];
+        if (info) { const w = G.addHuman(info); const v = S.views.find(x => x.pid === +pid); if (v) v.cam = camAt(w); }
       }
-      G.events.length = 0;
     }
-    withDpr(() => G.render(ctx, W, H, ro));
+    const vps = layout(S.views.length);
+    S.views.forEach((v, i) => {
+      const w = S.kind === 'client' ? G.player : G.humans.find(h => h.pid === v.pid);
+      G.render(ctx, vps[i], w && w.alive ? w : null, v.cam, Object.assign({ zoomMul: S.views.length > 2 ? 1.25 : S.views.length > 1 ? 1.1 : 1 }, ro));
+      if (S.views.length > 1) drawViewHud(vps[i], w, v.pid, G);
+    });
     hudT -= dt; if (hudT <= 0) { hudT = 0.2; updateHUD(); }
   } else {
     demo.step(dt); demo.events.length = 0;
-    if (demo.state !== 'play') newDemo();
-    withDpr(() => demo.render(ctx, W, H, ro));
-    menuSkinT -= dt; if (menuSkinT <= 0) { menuSkinT = 0.05; renderSkin(); }
+    const f = demo.board[0]; if (f && (!demoCam.f || !demoCam.f.alive)) demoCam.f = f;
+    demo.render(ctx, { x: 0, y: 0, w: W, h: H }, demoCam.f, demoCam, ro);
+    menuWave += dt * 2.5;
+    if (!$('#menu').classList.contains('hide')) drawSkinPreview($('#skinPrev'), save.skin, lvOf(save.skin), menuWave);
   }
   requestAnimationFrame(frame);
 }
-// الرسم يستخدم setTransform داخلياً، فنطبق نسبة الشاشة عليه
-function withDpr(fn) {
-  const st = ctx.setTransform.bind(ctx);
-  ctx.setTransform = (a, b, c, d, e, f) => st(a * DPR, b * DPR, c * DPR, d * DPR, e * DPR, f * DPR);
-  try { fn(); } finally { ctx.setTransform = st; }
+function handleEvents(G) {
+  const one = S.views.length === 1;
+  for (const ev of G.events) {
+    const mine = ev.w && isMine(ev.w);
+    if (!mine) continue;
+    if (ev.type === 'eat') { if (one) AU.eat(ev.v); }
+    else if (ev.type === 'coin') AU.coin();
+    else if (ev.type === 'gem') AU.gem();
+    else if (ev.type === 'power') AU.power();
+    else if (ev.type === 'shieldUsed') { AU.shield(); vib(ev.w.pid, 120); }
+    else if (ev.type === 'kill') { AU.kill(ev.streak); vib(ev.w.pid, 60); }
+    else if (ev.type === 'rank') AU.rank();
+    else if (ev.type === 'dead') {
+      const w = ev.w;
+      if (S.kind === 'solo' || (S.kind === 'host' && w.pid === 1)) showDeath(w.stats, ev.killer ? ev.killer.name : null, w.coins, w.gems, G.t - w.stats.start);
+      else if (S.kind === 'local' || S.kind === 'arcade') {
+        AU.die(); vib(w.pid, 300);
+        if (S.kind === 'local' || w.pid === 1) earn(w.stats.peak, w.stats.kills, w.coins, w.gems);
+        S.lastInfo = S.lastInfo || {}; S.lastInfo[w.pid] = { pid: w.pid, name: w.name, skin: w.skin, flag: w.flag, lvl: w.lvl };
+        S.respawnAt[w.pid] = G.t + 3;
+      }
+    }
+  }
+  G.events.length = 0;
 }
+
+/* ---------------- أونلاين ---------------- */
+let onMq = null;
+async function openOnline() {
+  AU.init(); AU.click(); save.name = myName(); persist();
+  $('#onOv').classList.add('on'); $('#onBody').classList.add('hide'); $('#btnRetry').classList.add('hide');
+  $('#onMsg').textContent = T('connecting'); $('#roomList').innerHTML = '';
+  try {
+    if (!onMq || !onMq.open) onMq = await netConnect();
+    $('#onMsg').textContent = ''; $('#onBody').classList.remove('hide');
+    renderRooms([]);
+    netWatchLobby(onMq, renderRooms);
+  } catch (e) { $('#onMsg').textContent = T('connFail'); $('#btnRetry').classList.remove('hide'); }
+}
+function renderRooms(list) {
+  const box = $('#roomList'); box.innerHTML = '';
+  if (!list.length) { box.innerHTML = `<div class="msg">${T('noRooms')}</div>`; return; }
+  for (const r of list.sort((a, b) => b.ts - a.ts)) {
+    const b = document.createElement('button'); b.innerHTML = `<span>${esc(r.host)} · 👥 ${r.n}</span><b>${esc(r.code)}</b>`;
+    b.onclick = () => joinRoom(r.code); box.appendChild(b);
+  }
+}
+$('#btnOnline').onclick = openOnline; $('#btnRetry').onclick = openOnline;
+$('#btnOnClose').onclick = () => { $('#onOv').classList.remove('on'); };
+$('#btnCreate').onclick = () => {
+  if (!onMq) return;
+  AU.click();
+  const code = roomCode(onMq.bi);
+  const G = new Game({ mode: 'host', humans: [Object.assign({ pid: 1 }, me())], bots: 14, foodTarget: 2200, skill: DIFF[save.diff] != null ? DIFF[save.diff] : 0.5 });
+  const net = new NetHost(G, onMq, code, myName());
+  S = { kind: 'host', G, net, code, views: [{ pid: 1, cam: camAt(G.humans[0]) }], respawnAt: {} };
+  onMq = null; enterGame(); toast(`${T('room')}: ${code} — ${T('shareCode')}`);
+};
+$('#btnJoin').onclick = () => { const c = ($('#codeIn').value || '').trim().toUpperCase(); if (c.length >= 4) joinRoom(c); };
+$('#codeIn').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('#btnJoin').click(); });
+async function joinRoom(code) {
+  AU.click();
+  const bi = +code.slice(-1);
+  $('#onMsg').textContent = T('waitingInit');
+  try {
+    let mq = onMq;
+    if (!mq || !mq.open || (bi >= 0 && bi < BROKERS.length && mq.bi !== bi)) { if (mq) mq.close(); mq = await netConnect(isNaN(bi) ? null : bi); }
+    onMq = null;
+    const net = new NetClient(mq, code, me());
+    const to = setTimeout(() => { if (!S || !S.G) { net.close(); $('#onMsg').textContent = T('connFail'); } }, 10000);
+    net.onInit = g => {
+      clearTimeout(to);
+      if (S && S.kind === 'client' && S.G) { S.G = g; return; }
+      S = { kind: 'client', G: g, net, code, views: [{ pid: 1, cam: { x: 0, y: 0, z: 0 } }], respawnAt: {} };
+      enterGame();
+    };
+    net.onDead = m => { const st = Object.assign({ kills: 0, peak: 10, bestRank: 99 }, m.st || {}); showDeath(st, m.killer, m.coins | 0, m.gems | 0, (st.deadAt || 0) - (st.start || 0)); };
+    net.onFull = () => { clearTimeout(to); toast(T('roomFull')); net.close(); };
+    net.onBye = () => { toast(T('hostLeft')); toMenu(); };
+    net.join();
+  } catch (e) { $('#onMsg').textContent = T('connFail'); }
+}
+
+/* ---------------- التلفزيون (IBRA ARCADE) ---------------- */
+// داخل تطبيق IBRA ARCADE: الموبايلات جويستكات — {ibraPlayers}, {ibraPad:{p,code,down}}, {ibraAxis:{p,x,y}}
+const arcade = { on: /[?&]arcade/.test(location.search), players: {}, input: {}, skins: {} };
+if (arcade.on) document.body.classList.add('arcade');
+function showTvLobby() {
+  $('#menu').classList.add('hide'); $('#tvLobby').classList.add('on'); renderTvLobby();
+}
+function renderTvLobby() {
+  const box = $('#tvPl'); box.innerHTML = '';
+  for (let p = 1; p <= 4; p++) {
+    const pl = arcade.players[p], d = document.createElement('div');
+    if (pl) {
+      if (!arcade.skins[p]) arcade.skins[p] = SKINS[(p * 7 + 3) % SKINS.length].id;
+      d.style.borderColor = pl.color; d.innerHTML = `<b style="color:${pl.color}">${esc(pl.name)}</b>`;
+      const c = document.createElement('canvas'); c.width = 300; c.height = 90; d.appendChild(c);
+      d.insertAdjacentHTML('beforeend', `<div class="msg">${skName(skinById(arcade.skins[p]))}</div>`);
+      drawSkinPreview(c, arcade.skins[p], 0, 0.5);
+    } else d.innerHTML = `<b style="opacity:.35">${T('player')} ${p}</b><div class="msg">${T('waitingPlayers')}</div>`;
+    box.appendChild(d);
+  }
+}
+function arcadeHuman(p) { const pl = arcade.players[p]; if (!pl) return null; return { pid: p, name: pl.name, skin: arcade.skins[p] || 'classic', flag: p === 1 ? save.flag : 'none', lvl: 0 }; }
+function startArcade() {
+  const ids = Object.keys(arcade.players).map(Number).sort();
+  if (!ids.length) ids.push(1), arcade.players[1] = { name: T('player') + ' 1', color: '#f5d77a' };
+  const humans = ids.map(arcadeHuman);
+  const G = new Game({ humans, bots: 16, skill: 0.45, respawn: true });
+  S = { kind: 'arcade', G, views: ids.map(p => ({ pid: p, cam: camAt(G.humans.find(h => h.pid === p)) })), respawnAt: {} };
+  enterGame();
+}
+function arcadeKey(p, code, down) {
+  const inp = arcade.input[p] || (arcade.input[p] = {});
+  if (code === 'Space' || code === 'KeyW') inp.boost = down;
+  if (/^Arrow/.test(code)) { inp.k = inp.k || {}; inp.k[code] = down; const k = inp.k; const a = keyAng(k.ArrowUp, k.ArrowDown, k.ArrowLeft, k.ArrowRight); if (a != null) inp.ang = a; }
+  if (!down) return;
+  if (!S) {
+    if (code === 'Space' || code === 'Enter') startArcade();
+    if (code === 'KeyE' || code === 'KeyQ') { const i = SKINS.findIndex(s => s.id === arcade.skins[p]); arcade.skins[p] = SKINS[(i + (code === 'KeyE' ? 1 : -1) + SKINS.length) % SKINS.length].id; renderTvLobby(); }
+  } else if (code === 'Escape') toMenu();
+}
+function vib(p, ms) { if (arcade.on && p) try { parent.postMessage({ ibraVibrate: { p, ms } }, '*'); } catch (e) { } }
+addEventListener('message', e => {
+  const d = e.data || {};
+  if (d.ibraPlayers) {
+    const was = arcade.on; arcade.on = true; document.body.classList.add('arcade'); arcade.players = d.ibraPlayers;
+    if (!was && !S) showTvLobby(); else if (!S) renderTvLobby();
+    if (S && S.kind === 'arcade') { // لاعب جديد دخل أثناء اللعب
+      for (const p in arcade.players) if (!S.views.find(v => v.pid === +p) && S.views.length < 4) { const w = S.G.addHuman(arcadeHuman(+p)); S.views.push({ pid: +p, cam: camAt(w) }); S.views.sort((a, b) => a.pid - b.pid); }
+    }
+  }
+  if (d.ibraPad) { arcade.on = true; arcadeKey(d.ibraPad.p, d.ibraPad.code, d.ibraPad.down); }
+  if (d.ibraAxis) { const a = d.ibraAxis, inp = arcade.input[a.p] || (arcade.input[a.p] = {}); if (Math.hypot(a.x, a.y) > 0.3) inp.ang = Math.atan2(a.y, a.x); }
+});
+if (arcade.on) showTvLobby();
+try { if (parent !== window) parent.postMessage({ ibraWantPlayers: 1 }, '*'); } catch (e) { }
 
 /* ---------------- موبايل: زر الرجوع والخلفية ---------------- */
 if (CAP && CAP.Plugins) {
   try { CAP.Plugins.StatusBar && CAP.Plugins.StatusBar.hide(); } catch (e) { }
   try {
     CAP.Plugins.App && CAP.Plugins.App.addListener('backButton', () => {
-      const ovs = ['#setOv', '#aboutOv']; for (const o of ovs) if ($(o).classList.contains('on')) { $(o).classList.remove('on'); return; }
-      if (mode === 'play') { if (G && G.state === 'play') { if (paused) toMenu(); else togglePause(true); } else toMenu(); return; }
+      const o = [...$$('.ov.on')].find(x => x.id !== 'deadOv' && x.id !== 'pauseOv'); if (o) { o.classList.remove('on'); return; }
+      if (S) { const P = myWorm(); if (P && P.alive && S.kind !== 'host' && S.kind !== 'client') { if (paused) toMenu(); else togglePause(true); } else toMenu(); return; }
       CAP.Plugins.App.exitApp();
     });
     CAP.Plugins.App && CAP.Plugins.App.addListener('pause', () => togglePause(true));
@@ -361,7 +697,7 @@ function appVersion() { return (window.ibra && window.ibra.version) || window.AP
 function verCmp(a, b) { const pa = a.replace(/^v/, '').split('.').map(Number), pb = b.replace(/^v/, '').split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (pa[i] || 0) - (pb[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; }
 function renderUpdate() {
   const v = appVersion();
-  for (const el of document.querySelectorAll('.upd')) {
+  for (const el of $$('.upd')) {
     el.classList.remove('new', 'ok', 'fail', 'busy'); el.onclick = null;
     if (UPD.state === 'checking') el.textContent = `v${v} · ${T('upChecking')}`;
     else if (UPD.state === 'latest') { el.classList.add('ok'); el.textContent = `v${v} · ${T('upLatest')}`; }
@@ -374,6 +710,7 @@ function renderUpdate() {
   }
 }
 async function checkUpdate() {
+  if (arcade.on) return;
   UPD.state = 'checking'; renderUpdate();
   try {
     const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 8000);

@@ -51,3 +51,33 @@ const BOT_NAMES = [
   'جيمر عراقي', 'ملك الأكل', 'الجوعان', 'فرّوج', 'سمسم', 'أم الخير', 'رورو', 'تيتو', 'Durjerr', 'JiwaSunyi', 'snake🎶', 'Rambo', 'GG',
   'وحش الهور', 'سريع', 'بلبل', 'Gamer_IQ', 'xX_Pro_Xx', 'Lolo', 'Spaghetti', 'Captain', 'Ninja', 'Toffee', 'كيكة', 'دبدوب'
 ];
+
+// نصوص الإضافات (متجر، أغراض، أعلام، جماعي، أونلاين، تلفزيون)
+Object.assign(TXT.ar, {
+  coins: 'عملات', gems: 'جواهر', shop: 'المتجر', flag: 'العلم', chooseFlag: 'اختار علمك', all: 'الكل',
+  buy: 'شراء', equip: 'اختيار', equipped: '✔ مختار', upgrade: 'تطوير', maxLv: 'أعلى مستوى', notEnough: 'ما عندك كفاية!',
+  lv1: '★ بداية أطول', lv2: '★★ هالة مضيئة', lv3: '★★★ شرارات + مغناطيس أقوى', bought: 'تم الشراء! 🎉', upgraded: 'تطوّر الشكل! ⭐',
+  pMagnet: '🧲 مغناطيس!', pShield: '🛡️ درع!', shieldSaved: '🛡️ الدرع حماك!',
+  solo: 'لعب فردي', online: 'أونلاين 🌐', local: 'جماعي بنفس الجهاز 👥', players: 'عدد اللاعبين',
+  localHelp: 'لاعب 1: الماوس أو WASD + Space · لاعب 2: الأسهم + Enter · لاعب 3 و 4: يد تحكم',
+  onlineTitle: 'اللعب أونلاين', connecting: 'جارِ الاتصال…', connFail: 'ما گدرت أتصل — تأكد من الإنترنت وجرّب مرة ثانية', retry: 'إعادة المحاولة',
+  createRoom: '➕ سوّي غرفة', joinCode: 'ادخل رمز الغرفة', join: 'دخول', openRooms: 'غرف مفتوحة', noRooms: 'ماكو غرف مفتوحة هسه — سوّي وحدة وخلي أصدقائك يدخلون برمزها',
+  room: 'الغرفة', roomFull: 'الغرفة مليانة', hostLeft: 'صاحب الغرفة طلع', waitingInit: 'جارِ الدخول للغرفة…', shareCode: 'شارك هالرمز ويه أصدقائك',
+  respawnIn: 'ترجع بعد', tvLobby: 'IBRA WORM — دودة إبرا', tvJoin: 'امسح الكود بموبايلك حتى تدخل · لحد 4 لاعبين', tvStart: 'اضغط A حتى تبدأ',
+  tvSkin: 'X / Y تغيير الشكل', waitingPlayers: 'بانتظار اللاعبين…', player: 'لاعب', newLv: 'نجمة جديدة',
+  rarity: 'الندرة',
+});
+Object.assign(TXT.en, {
+  coins: 'Coins', gems: 'Gems', shop: 'Shop', flag: 'Flag', chooseFlag: 'Choose your flag', all: 'All',
+  buy: 'Buy', equip: 'Select', equipped: '✔ Selected', upgrade: 'Upgrade', maxLv: 'Max level', notEnough: 'Not enough!',
+  lv1: '★ Longer start', lv2: '★★ Glowing aura', lv3: '★★★ Sparkles + stronger magnet', bought: 'Purchased! 🎉', upgraded: 'Skin upgraded! ⭐',
+  pMagnet: '🧲 Magnet!', pShield: '🛡️ Shield!', shieldSaved: '🛡️ Shield saved you!',
+  solo: 'Solo', online: 'Online 🌐', local: 'Same device 👥', players: 'Players',
+  localHelp: 'P1: mouse or WASD + Space · P2: arrows + Enter · P3 & P4: gamepads',
+  onlineTitle: 'Play online', connecting: 'Connecting…', connFail: 'Could not connect — check the internet and retry', retry: 'Retry',
+  createRoom: '➕ Create room', joinCode: 'Room code', join: 'Join', openRooms: 'Open rooms', noRooms: 'No open rooms now — create one and share its code',
+  room: 'Room', roomFull: 'Room is full', hostLeft: 'The host left', waitingInit: 'Joining the room…', shareCode: 'Share this code with friends',
+  respawnIn: 'Back in', tvLobby: 'IBRA WORM', tvJoin: 'Scan the code with your phone to join · up to 4 players', tvStart: 'Press A to start',
+  tvSkin: 'X / Y change skin', waitingPlayers: 'Waiting for players…', player: 'Player', newLv: 'New star',
+  rarity: 'Rarity',
+});
