@@ -1,0 +1,158 @@
+name: Build & Release (Windows · Android · iPhone)
+
+# كل دفع على main يبني: مثبّت ويندوز + APK أندرويد + IPA آيفون (بدون توقيع)
+# وينشرهم بالإصدارات حسب رقم النسخة بـ package.json
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CAP_VER: '6'
+
+jobs:
+  # ---------------- ويندوز ----------------
+  windows:
+    runs-on: windows-latest
+    outputs:
+      v: ${{ steps.ver.outputs.v }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Read version
+        id: ver
+        shell: bash
+        run: echo "v=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Write version into the game
+        shell: bash
+        run: printf "// يتحدّث تلقائياً من package.json وقت البناء\nwindow.APP_VERSION = '%s';\n" "${{ steps.ver.outputs.v }}" > app/js/version.js
+      - run: npm install
+      - run: npm run dist
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*.exe
+
+  # ---------------- أندرويد ----------------
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Read version
+        id: ver
+        run: echo "v=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Write version into the game
+        run: printf "// يتحدّث تلقائياً من package.json وقت البناء\nwindow.APP_VERSION = '%s';\n" "${{ steps.ver.outputs.v }}" > app/js/version.js
+      - name: Install Capacitor
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: 1 }
+        run: npm install --save --no-package-lock @capacitor/cli@$CAP_VER @capacitor/core@$CAP_VER @capacitor/android@$CAP_VER @capacitor/app@$CAP_VER @capacitor/status-bar@$CAP_VER @capacitor/assets@3
+      - run: npx cap add android
+      - run: npx capacitor-assets generate --android --iconBackgroundColor '#0b0a09' --splashBackgroundColor '#0b0a09'
+      - run: bash mobile/patch-android.sh "${{ steps.ver.outputs.v }}"
+      - run: npx cap sync android
+      - name: Check plugins are included
+        run: cat android/app/src/main/assets/capacitor.plugins.json && grep -q '@capacitor/status-bar' android/app/src/main/assets/capacitor.plugins.json && grep -q '@capacitor/app' android/app/src/main/assets/capacitor.plugins.json
+      - name: Signing key
+        run: |
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_B64 }}" ]; then echo "${{ secrets.ANDROID_KEYSTORE_B64 }}" | base64 -d > $RUNNER_TEMP/ks.keystore; else cp mobile/android-release.keystore $RUNNER_TEMP/ks.keystore; fi
+      - name: Build APK
+        working-directory: android
+        env:
+          KS_FILE: ${{ runner.temp }}/ks.keystore
+          KS_PASS: ${{ secrets.ANDROID_KS_PASS || 'ibraworm2026' }}
+          KS_ALIAS: ${{ secrets.ANDROID_KS_ALIAS || 'ibraworm' }}
+        run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon
+      - run: mkdir -p out && cp android/app/build/outputs/apk/release/app-release.apk "out/IBRA-WORM-${{ steps.ver.outputs.v }}-android.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: out/*.apk
+
+  # ---------------- آيفون (بدون توقيع) ----------------
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Read version
+        id: ver
+        run: echo "v=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Write version into the game
+        run: printf "// يتحدّث تلقائياً من package.json وقت البناء\nwindow.APP_VERSION = '%s';\n" "${{ steps.ver.outputs.v }}" > app/js/version.js
+      - name: Install Capacitor
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: 1 }
+        run: npm install --save --no-package-lock @capacitor/cli@$CAP_VER @capacitor/core@$CAP_VER @capacitor/ios@$CAP_VER @capacitor/app@$CAP_VER @capacitor/status-bar@$CAP_VER @capacitor/assets@3
+      - run: npx cap add ios
+      - run: npx capacitor-assets generate --ios --iconBackgroundColor '#0b0a09' --splashBackgroundColor '#0b0a09'
+      - run: bash mobile/patch-ios.sh "${{ steps.ver.outputs.v }}"
+      - run: npx cap sync ios
+      - name: Check plugins are included
+        run: cat ios/App/App/capacitor.config.json && grep -q StatusBarPlugin ios/App/App/capacitor.config.json && grep -q AppPlugin ios/App/App/capacitor.config.json
+      - name: Build (no signing)
+        run: |
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build-ios \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -25
+      - name: Package IPA
+        run: |
+          mkdir -p out/Payload
+          cp -R build-ios/Build/Products/Release-iphoneos/App.app out/Payload/
+          cd out && zip -qr "IBRA-WORM-${{ steps.ver.outputs.v }}-ios-unsigned.ipa" Payload && rm -rf Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios
+          path: out/*.ipa
+
+  # ---------------- النشر ----------------
+  release:
+    needs: [windows, android, ios]
+    # النشر بالإصدارات بس من main — الفروع الثانية نسخ فحص (تنزل من Actions)
+    if: always() && needs.windows.result == 'success' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read version
+        id: ver
+        run: echo "v=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - run: ls -la dist
+      # ملف مضغوط للتحميل اليدوي: المثبّت + ملف ترحيب + تعليمات التنصيب
+      # (ملفات Setup.exe و portable.exe تبقى بالإصدار لأن التحديث الداخلي يعتمد عليها)
+      - name: Package Windows ZIP
+        run: |
+          v="${{ steps.ver.outputs.v }}"
+          d="$RUNNER_TEMP/IBRA-WORM-$v"
+          mkdir -p "$d"
+          cp "dist/IBRA-WORM-$v-Setup.exe" "$d/"
+          for f in build/zip/*.txt; do
+            # UTF-8 مع BOM ونهايات أسطر ويندوز حتى يفتح العربي صح بالمفكرة
+            printf '\xEF\xBB\xBF' > "$d/$(basename "$f")"
+            sed "s/{VERSION}/$v/g; s/\$/\r/" "$f" >> "$d/$(basename "$f")"
+          done
+          (cd "$RUNNER_TEMP" && zip -9 -r "$GITHUB_WORKSPACE/dist/IBRA-WORM-$v.zip" "IBRA-WORM-$v")
+          unzip -l "dist/IBRA-WORM-$v.zip"
+      - name: Publish release v${{ steps.ver.outputs.v }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.v }}
+          target_commitish: ${{ github.sha }}
+          name: IBRA WORM v${{ steps.ver.outputs.v }} — دودة إبرا
+          make_latest: true
+          files: |
+            dist/*.zip
+            dist/*.exe
+            dist/*.apk
+            dist/*.ipa
+          body_path: RELEASE_NOTES.md

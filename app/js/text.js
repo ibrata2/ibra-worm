@@ -1,0 +1,53 @@
+// IBRA WORM — النصوص (عربي / إنكليزي) وأسماء الدود المنافس
+'use strict';
+
+const TXT = {
+  ar: {
+    title: 'دودة إبرا', sub: 'كُل، اكبر، وحاصر الكل!', play: 'العب', yourName: 'اسمك', namePh: 'اكتب اسمك…',
+    skins: 'الأشكال', locked: 'مقفل', needPts: 'يحتاج', pts: 'نقطة', yourPts: 'نقاطك', best: 'أفضل طول', select: 'اختيار',
+    settings: 'الإعدادات', about: 'حول', back: 'رجوع', close: 'إغلاق',
+    lang: 'اللغة', theme: 'الخلفية', themePaper: 'ورق مربعات', themeDark: 'ليلي ذهبي', sound: 'الصوت', on: 'تشغيل', off: 'إطفاء',
+    bots: 'عدد المنافسين', few: 'قليل', normal: 'عادي', many: 'هواية', diff: 'صعوبة المنافسين', easy: 'سهل', mid: 'متوسط', hard: 'صعب',
+    control: 'التحكم باللمس', ctrlStick: 'عصا تحكم', ctrlFollow: 'اتبع الإصبع', quality: 'الجودة', qHigh: 'عالية', qLow: 'خفيفة (للأجهزة الضعيفة)',
+    length: 'الطول', kills: 'القتلى', rank: 'الترتيب', time: 'الوقت', leaderboard: 'الأقوى',
+    paused: 'متوقفة', resume: 'كمّل', menu: 'القائمة', fullscreen: 'ملء الشاشة',
+    over: 'انتهت!', killedBy: 'أكلتك', hitWall: 'ضربت بالحافة!', again: 'العب مرة ثانية', earned: 'ربحت', newSkin: 'انفتح شكل جديد:',
+    newBest: '🏆 رقم قياسي جديد!', boost: 'تسريع',
+    kill: '+ قتل!', dbl: 'دبل كيل!', tri: 'تريبل كيل!!', mega: 'ما ينوقف!!!', rankUp: 'ترتيبك صعد!', top1: '👑 الأول!',
+    hintDesk: 'وجّه بالماوس · اضغط كليك أو Space للتسريع · Esc إيقاف',
+    hintTouch: 'اسحب بالجهة اليسرى للتوجيه · اضغط ⚡ للتسريع',
+    upChecking: 'فحص التحديث…', upLatest: '✔ النسخة حديثة', upNew: '⬆ توجد نسخة جديدة', upInstall: 'اضغط للتحديث', upDownload: 'اضغط للتحميل',
+    upDownloading: 'جارِ التحميل', upInstalling: 'جارِ التثبيت…', upAllow: 'اسمح بتثبيت التطبيقات ثم اضغط مرة ثانية', upErr: 'صار خطأ — اضغط للمحاولة', upFail: 'ما گدرت أفحص التحديث',
+    aboutTitle: 'حول اللعبة', aboutDev: 'برمجة وتطوير ابراهيم الخزرجي', aboutSite: 'موقع تطبيقاتي', aboutTg: 'تليكرام', aboutTt: 'تيك توك', aboutReq: 'اطلب تطبيق أو لعبة',
+    aboutText: 'لعبة دودة أونلاين ستايل: تاكل النقاط وتكبر، تسرّع وتحاصر المنافسين حتى يضربون بجسمك ويتحولون أكل إلك. اجمع النقاط وافتح أشكال جديدة: خيارة، ركية، جلي، دونات، عرنوص، فروة وغيرها.',
+    you: 'أنت',
+  },
+  en: {
+    title: 'IBRA WORM', sub: 'Eat, grow, and trap everyone!', play: 'PLAY', yourName: 'Your name', namePh: 'Type your name…',
+    skins: 'Skins', locked: 'Locked', needPts: 'Needs', pts: 'pts', yourPts: 'Your points', best: 'Best length', select: 'Select',
+    settings: 'Settings', about: 'About', back: 'Back', close: 'Close',
+    lang: 'Language', theme: 'Background', themePaper: 'Grid paper', themeDark: 'Gold night', sound: 'Sound', on: 'On', off: 'Off',
+    bots: 'Opponents', few: 'Few', normal: 'Normal', many: 'Many', diff: 'Opponent skill', easy: 'Easy', mid: 'Medium', hard: 'Hard',
+    control: 'Touch control', ctrlStick: 'Joystick', ctrlFollow: 'Follow finger', quality: 'Quality', qHigh: 'High', qLow: 'Light (low-end devices)',
+    length: 'Length', kills: 'Kills', rank: 'Rank', time: 'Time', leaderboard: 'Leaderboard',
+    paused: 'Paused', resume: 'Resume', menu: 'Menu', fullscreen: 'Fullscreen',
+    over: 'Game over!', killedBy: 'Eaten by', hitWall: 'You hit the edge!', again: 'Play again', earned: 'Earned', newSkin: 'New skin unlocked:',
+    newBest: '🏆 New record!', boost: 'Boost',
+    kill: '+ Kill!', dbl: 'Double kill!', tri: 'Triple kill!!', mega: 'Unstoppable!!!', rankUp: 'Ranking up!', top1: '👑 Number 1!',
+    hintDesk: 'Steer with the mouse · Click or Space to boost · Esc to pause',
+    hintTouch: 'Drag on the left side to steer · Tap ⚡ to boost',
+    upChecking: 'Checking for updates…', upLatest: '✔ Up to date', upNew: '⬆ New version available', upInstall: 'tap to update', upDownload: 'tap to download',
+    upDownloading: 'Downloading', upInstalling: 'Installing…', upAllow: 'Allow installing apps, then tap again', upErr: 'Error — tap to retry', upFail: 'Could not check for updates',
+    aboutTitle: 'About', aboutDev: 'Developed by Ibrahim Al-Khazraji', aboutSite: 'My apps', aboutTg: 'Telegram', aboutTt: 'TikTok', aboutReq: 'Request an app or game',
+    aboutText: 'A .io-style worm game: eat dots and grow, boost and wrap around rivals until they crash into your body and turn into food for you. Collect points to unlock skins: cucumber, watermelon, jelly, donut, corn, fluffy and more.',
+    you: 'You',
+  }
+};
+
+// أسماء الدود المنافس (بدون أسماء عشائر)
+const BOT_NAMES = [
+  'حسوني', 'أبو علي', 'زيزو', 'كرّار', 'دودة بغداد', 'سجاد', 'مصطفى', 'نونو', 'أبو جاسم', 'حمودي', 'علاوي', 'بطل الكرادة',
+  'Snake King', 'heart broken', 'Pelangi', 'ZiZo', 'Koreyoshi', 'NoobMaster', 'Shadow', 'Lord Worm', 'Mr. Noodle', 'Tiny', 'Bolt',
+  'جيمر عراقي', 'ملك الأكل', 'الجوعان', 'فرّوج', 'سمسم', 'أم الخير', 'رورو', 'تيتو', 'Durjerr', 'JiwaSunyi', 'snake🎶', 'Rambo', 'GG',
+  'وحش الهور', 'سريع', 'بلبل', 'Gamer_IQ', 'xX_Pro_Xx', 'Lolo', 'Spaghetti', 'Captain', 'Ninja', 'Toffee', 'كيكة', 'دبدوب'
+];

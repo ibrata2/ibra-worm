@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b0a09">
+<title>IBRA WORM — دودة إبرا</title>
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --gold: #d4af37; --gold2: #f5d77a; --gold3: #8a6a12; --ink: #0b0a09; --panel: rgba(14,12,10,.88); --line: rgba(212,175,55,.35);
+    --red: #e5283e; --txt: #f3ead6; --mute: #b9ad93;
+    --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); color: var(--txt); font-family: "Cairo", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; user-select: none; -webkit-user-select: none; touch-action: none; }
+  canvas#cv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  button { font-family: inherit; cursor: pointer; }
+  .hide { display: none !important; }
+
+  /* ---------- القائمة ---------- */
+  #menu { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: calc(12px + var(--sat)) calc(16px + var(--sar)) calc(12px + var(--sab)) calc(16px + var(--sal));
+    background: radial-gradient(ellipse at center, rgba(11,10,9,.35) 0%, rgba(11,10,9,.82) 75%); }
+  .card { width: min(560px, 100%); max-height: 100%; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 18px 20px 14px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06); backdrop-filter: blur(6px); }
+  .logo { display: flex; align-items: center; gap: 14px; justify-content: center; }
+  .logo img { width: 64px; height: 64px; border-radius: 16px; box-shadow: 0 6px 18px rgba(212,175,55,.25); }
+  .logo h1 { margin: 0; font-size: 34px; line-height: 1.05; font-weight: 900; background: linear-gradient(180deg, var(--gold2), var(--gold) 55%, var(--gold3)); -webkit-background-clip: text; background-clip: text; color: transparent; letter-spacing: .5px; }
+  .logo small { display: block; color: var(--mute); font-weight: 700; font-size: 14px; }
+  .row { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
+  label.f { font-size: 13px; color: var(--mute); font-weight: 700; display: block; margin: 12px 2px 4px; }
+  input#name { width: 100%; font: inherit; font-size: 17px; font-weight: 700; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line); background: #15130f; color: var(--txt); outline: none; user-select: text; -webkit-user-select: text; }
+  input#name:focus { border-color: var(--gold); }
+  .skinbox { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+  .skinbox .arr { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: #15130f; color: var(--gold); font-size: 22px; font-weight: 900; flex: none; }
+  .skinbox .arr:active { transform: scale(.94); }
+  #skinPrev { flex: 1; height: 96px; min-width: 0; border-radius: 14px; background: #eef0f8; border: 1px solid var(--line); }
+  .skinInfo { text-align: center; margin-top: 6px; font-weight: 800; min-height: 26px; }
+  .skinInfo .lock { color: var(--red); font-size: 13px; font-weight: 700; }
+  .btn { border: 0; border-radius: 14px; padding: 12px 18px; font-size: 17px; font-weight: 900; color: var(--ink); background: linear-gradient(180deg, var(--gold2), var(--gold) 60%, #b08d22); box-shadow: 0 6px 0 #6e540d, 0 10px 20px rgba(0,0,0,.35); }
+  .btn:active { transform: translateY(3px); box-shadow: 0 3px 0 #6e540d; }
+  .btn.big { width: 100%; font-size: 24px; padding: 12px; margin-top: 14px; }
+  .btn.ghost { background: #1b1812; color: var(--gold2); border: 1px solid var(--line); box-shadow: none; font-size: 15px; padding: 10px 14px; }
+  .btn.ghost:active { transform: scale(.97); }
+  .btn:disabled { filter: grayscale(1) brightness(.6); }
+  .stats { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; color: var(--mute); font-size: 13px; font-weight: 700; }
+  .stats b { color: var(--gold2); font-size: 15px; }
+  .menuBtns { display: flex; gap: 8px; margin-top: 12px; }
+  .menuBtns .btn { flex: 1; }
+  .upd { margin-top: 10px; text-align: center; font-size: 12px; color: var(--mute); padding: 6px 10px; border-radius: 10px; position: relative; overflow: hidden; }
+  .upd.ok { color: #8fd18f; } .upd.fail { color: #9a8f7a; }
+  .upd.new { color: var(--ink); background: linear-gradient(90deg, var(--gold2), var(--gold)); font-weight: 900; cursor: pointer; }
+  .upd.busy::before { content: ''; position: absolute; inset: 0; width: calc(var(--p, 0) * 100%); background: rgba(255,255,255,.35); }
+  .credit { text-align: center; color: #7d725d; font-size: 11px; margin-top: 8px; }
+
+  /* ---------- النوافذ ---------- */
+  .ov { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.55); padding: calc(12px + var(--sat)) 16px calc(12px + var(--sab)); z-index: 20; }
+  .ov.on { display: flex; }
+  .ov .card { text-align: center; }
+  .ov h2 { margin: 0 0 6px; font-size: 30px; font-weight: 900; color: var(--gold2); }
+  .set { display: grid; grid-template-columns: 1fr; gap: 6px; text-align: start; margin-top: 8px; }
+  .set .opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid rgba(212,175,55,.12); font-weight: 700; }
+  .seg { display: flex; background: #15130f; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; flex-wrap: wrap; }
+  .seg button { border: 0; background: none; color: var(--mute); padding: 6px 10px; font-weight: 800; font-size: 13px; }
+  .seg button.on { background: var(--gold); color: var(--ink); }
+  .res { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0 4px; }
+  .res div { background: #15130f; border: 1px solid rgba(212,175,55,.2); border-radius: 12px; padding: 8px 4px; }
+  .res span { display: block; font-size: 12px; color: var(--mute); font-weight: 700; }
+  .res b { font-size: 20px; color: var(--gold2); }
+  #dWhy { color: #ff8a8a; font-weight: 800; }
+  #dExtra { color: var(--gold2); font-weight: 800; min-height: 20px; margin-top: 6px; }
+  .aboutLinks { display: grid; gap: 8px; margin-top: 12px; }
+  .aboutLinks a { display: block; text-decoration: none; color: var(--gold2); background: #15130f; border: 1px solid var(--line); border-radius: 12px; padding: 10px; font-weight: 800; }
+  .aboutLinks a small { display: block; color: var(--mute); font-weight: 600; direction: ltr; }
+
+  /* ---------- واجهة اللعب ---------- */
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  #hud .tl { position: absolute; top: calc(10px + var(--sat)); left: calc(10px + var(--sal)); display: flex; gap: 8px; pointer-events: auto; }
+  .ib { width: 42px; height: 42px; border-radius: 12px; border: 1px solid var(--line); background: rgba(14,12,10,.7); color: var(--gold2); font-size: 18px; font-weight: 900; }
+  #board { position: absolute; top: calc(10px + var(--sat)); right: calc(10px + var(--sar)); width: 200px; background: rgba(14,12,10,.62); border-radius: 14px; padding: 8px 10px; font-size: 13px; border: 1px solid rgba(212,175,55,.2); }
+  #board h4 { margin: 0 0 4px; color: var(--gold); font-size: 13px; text-align: center; }
+  #board .l { display: flex; justify-content: space-between; gap: 6px; line-height: 1.55; color: #e9e2d2; }
+  #board .l span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #board .l.me { color: var(--gold2); font-weight: 900; }
+  #board .l b { font-weight: 700; color: #b9ad93; direction: ltr; }
+  #stats { position: absolute; bottom: calc(12px + var(--sab)); left: calc(12px + var(--sal)); background: rgba(14,12,10,.62); border-radius: 14px; padding: 8px 12px; border: 1px solid rgba(212,175,55,.2); min-width: 150px; }
+  #stats .len { font-size: 26px; font-weight: 900; color: var(--gold2); line-height: 1.1; direction: ltr; text-align: start; }
+  #stats .sm { font-size: 12px; color: var(--mute); font-weight: 700; }
+  #mini { position: absolute; bottom: calc(12px + var(--sab)); right: calc(12px + var(--sar)); width: 120px; height: 120px; border-radius: 50%; }
+  #boostBtn { position: absolute; right: calc(146px + var(--sar)); bottom: calc(26px + var(--sab)); width: 84px; height: 84px; border-radius: 50%; border: 2px solid rgba(245,215,122,.7); background: radial-gradient(circle at 40% 35%, rgba(245,215,122,.55), rgba(140,100,10,.45)); color: #fff; font-size: 34px; pointer-events: auto; display: none; }
+  #boostBtn.on { background: radial-gradient(circle at 40% 35%, #fff5c8, var(--gold)); transform: scale(.94); }
+  body.touch #boostBtn { display: block; }
+  #stick { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); background: rgba(0,0,0,.12); display: none; }
+  #stick i { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%; background: rgba(245,215,122,.65); }
+  #hint { position: absolute; left: 50%; top: calc(64px + var(--sat)); transform: translateX(-50%); background: rgba(14,12,10,.75); padding: 8px 14px; border-radius: 12px; font-weight: 700; font-size: 14px; white-space: nowrap; transition: opacity .6s; max-width: 92vw; overflow: hidden; text-overflow: ellipsis; }
+  #hint.off { opacity: 0; }
+  @media (max-width: 760px), (max-height: 480px) {
+    #board { width: 150px; font-size: 11px; padding: 6px 8px; }
+    #board .l:nth-child(n+8) { display: none; }
+    #mini { width: 86px; height: 86px; }
+    #boostBtn { right: calc(108px + var(--sar)); width: 74px; height: 74px; }
+    #stats { min-width: 120px; padding: 6px 10px; } #stats .len { font-size: 20px; }
+    .logo h1 { font-size: 28px; } .logo img { width: 52px; height: 52px; }
+    #skinPrev { height: 74px; }
+    .card { padding: 14px 14px 10px; }
+  }
+  @media (max-height: 430px) {
+    .menuMain { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+    .card { width: min(820px, 100%); }
+    .btn.big { margin-top: 8px; font-size: 20px; padding: 10px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="hud" class="hide">
+  <div class="tl"><button class="ib" id="btnPause">❚❚</button><button class="ib" id="btnFs">⛶</button></div>
+  <div id="board"></div>
+  <div id="stats"><div class="len" id="sLen">0</div><div class="sm" id="sMore"></div></div>
+  <canvas id="mini" width="240" height="240"></canvas>
+  <button id="boostBtn">⚡</button>
+  <div id="stick"><i></i></div>
+  <div id="hint"></div>
+</div>
+
+<div id="menu">
+  <div class="card">
+    <div class="logo"><img src="icon.png" alt=""><div><h1 data-t="title">دودة إبرا</h1><small>IBRA WORM · <span data-t="sub"></span></small></div></div>
+    <div class="menuMain">
+      <div>
+        <label class="f" data-t="yourName"></label>
+        <input id="name" maxlength="16" autocomplete="off" spellcheck="false">
+        <div class="stats"><span><span data-t="best"></span>: <b id="mBest">0</b></span><span><span data-t="yourPts"></span>: <b id="mPts">0</b></span></div>
+        <button class="btn big" id="btnPlay" data-t="play"></button>
+      </div>
+      <div>
+        <label class="f" data-t="skins"></label>
+        <div class="skinbox"><button class="arr" id="skPrev">‹</button><canvas id="skinPrev" width="440" height="96"></canvas><button class="arr" id="skNext">›</button></div>
+        <div class="skinInfo" id="skInfo"></div>
+        <div class="menuBtns"><button class="btn ghost" id="btnSet" data-t="settings"></button><button class="btn ghost" id="btnAbout" data-t="about"></button></div>
+      </div>
+    </div>
+    <div class="upd" id="upd"></div>
+    <div class="credit">برمجة وتطوير ابراهيم الخزرجي · ibraprogram.netlify.app</div>
+  </div>
+</div>
+
+<div class="ov" id="pauseOv"><div class="card"><h2 data-t="paused"></h2>
+  <div class="menuBtns"><button class="btn" id="btnResume" data-t="resume"></button><button class="btn ghost" id="btnQuit" data-t="menu"></button></div></div></div>
+
+<div class="ov" id="deadOv"><div class="card"><h2 data-t="over"></h2><div id="dWhy"></div>
+  <div class="res"><div><span data-t="length"></span><b id="dLen">0</b></div><div><span data-t="kills"></span><b id="dKills">0</b></div><div><span data-t="rank"></span><b id="dRank">-</b></div><div><span data-t="time"></span><b id="dTime">0</b></div></div>
+  <div id="dExtra"></div>
+  <div class="menuBtns"><button class="btn" id="btnAgain" data-t="again"></button><button class="btn ghost" id="btnMenu" data-t="menu"></button></div></div></div>
+
+<div class="ov" id="setOv"><div class="card"><h2 data-t="settings"></h2><div class="set" id="setList"></div>
+  <button class="btn" style="margin-top:14px;width:100%" data-close data-t="close"></button></div></div>
+
+<div class="ov" id="aboutOv"><div class="card"><h2 data-t="aboutTitle"></h2>
+  <img src="icon.png" alt="" style="width:84px;height:84px;border-radius:20px">
+  <div style="font-weight:900;color:var(--gold2);font-size:18px;margin-top:6px">IBRA WORM — دودة إبرا <span id="aVer" style="color:var(--mute);font-size:13px"></span></div>
+  <p data-t="aboutText" style="color:var(--mute);font-size:14px;line-height:1.7;margin:8px 0 0"></p>
+  <div style="font-weight:900;margin-top:10px" data-t="aboutDev"></div>
+  <div class="aboutLinks">
+    <a href="https://ibraprogram.netlify.app/" data-ext><span data-t="aboutSite"></span><small>ibraprogram.netlify.app</small></a>
+    <a href="https://t.me/ibraprogram" data-ext><span data-t="aboutTg"></span><small>t.me/ibraprogram</small></a>
+    <a href="https://www.tiktok.com/@ibraprogram" data-ext><span data-t="aboutTt"></span><small>ibraprogram</small></a>
+    <a href="https://ibraprogram.netlify.app/requests" data-ext><span data-t="aboutReq"></span><small>ibraprogram.netlify.app/requests</small></a>
+  </div>
+  <button class="btn" style="margin-top:14px;width:100%" data-close data-t="close"></button></div></div>
+
+<script src="js/version.js"></script>
+<script src="js/text.js"></script>
+<script src="js/skins.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+{
+  "name": "ibra-worm",
+  "productName": "IBRA WORM",
+  "version": "1.0.0",
+  "description": "IBRA WORM — دودة إبرا: لعبة دودة ستايل io — كُل، اكبر، وحاصر المنافسين",
+  "author": "Ibrahim Al-Khazraji (IBRAPROGRAM)",
+  "license": "UNLICENSED",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis portable --x64",
+    "test": "node test/autoplay.js"
+  },
+  "devDependencies": {
+    "electron": "^31.7.7",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.ibraprogram.ibraworm",
+    "productName": "IBRA WORM",
+    "copyright": "برمجة وتطوير إبراهيم الخزرجي — t.me/ibraprogram",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["main.js", "preload.js", "app/**/*"],
+    "win": { "icon": "build/icon.ico", "target": ["nsis", "portable"] },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "IBRA WORM — دودة إبرا",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerLanguages": ["ar_SA", "en_US"],
+      "multiLanguageInstaller": true,
+      "artifactName": "IBRA-WORM-${version}-Setup.${ext}"
+    },
+    "portable": { "artifactName": "IBRA-WORM-${version}-portable.exe" },
+    "publish": null
+  }
+}
