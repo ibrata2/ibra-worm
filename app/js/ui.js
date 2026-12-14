@@ -240,14 +240,13 @@ function resize() {
 addEventListener('resize', resize); resize();
 
 /* ---------------- الجلسات ---------------- */
-// S = { kind: solo|local|arcade|host|client, G, net, views:[{pid,cam}], respawnAt:{} }
+// S = { kind: solo|arcade|host|client, G, net, views:[{pid,cam}], respawnAt:{} }
 let S = null, demo = null, demoCam = { x: 0, y: 0, z: 0 }, paused = false;
 const BOTS = { few: 12, normal: 22, many: 34 }, DIFF = { easy: 0.25, mid: 0.5, hard: 0.85 };
 function newDemo() { demo = new Game({ bots: 22, skill: 0.6, humans: [] }); }
 newDemo();
 const myName = () => ($('#name').value || '').trim().slice(0, 16) || (save.lang === 'ar' ? 'إبرا' : 'IBRA');
 function me() { return { name: myName(), skin: save.skin, flag: save.flag, lvl: lvOf(save.skin) }; }
-function freeSkins(n, avoid) { const pool = SKINS.filter(s => s.id !== avoid).map(s => s.id).sort(() => Math.random() - 0.5); return pool.slice(0, n); }
 
 function enterGame() {
   paused = false; input.ang = null; input.boost = false;
@@ -264,15 +263,6 @@ function startSolo() {
   AU.init(); AU.click(); save.name = myName(); persist();
   const G = new Game({ humans: [Object.assign({ pid: 1 }, me())], bots: BOTS[save.bots] || 22, skill: DIFF[save.diff] != null ? DIFF[save.diff] : 0.5 });
   S = { kind: 'solo', G, views: [{ pid: 1, cam: camAt(G.humans[0]) }], respawnAt: {} };
-  enterGame();
-}
-function startLocal(np) {
-  AU.init(); AU.click(); save.name = myName(); persist();
-  const others = freeSkins(np, save.skin);
-  const humans = [];
-  for (let p = 1; p <= np; p++) humans.push(p === 1 ? Object.assign({ pid: 1 }, me()) : { pid: p, name: T('player') + ' ' + p, skin: others[p], flag: 'none', lvl: 0 });
-  const G = new Game({ humans, bots: Math.max(8, (BOTS[save.bots] || 22) - 6), skill: DIFF[save.diff] != null ? DIFF[save.diff] : 0.5, respawn: true });
-  S = { kind: 'local', G, views: humans.map(h => ({ pid: h.pid, cam: camAt(G.humans.find(w => w.pid === h.pid)) })), respawnAt: {} };
   enterGame();
 }
 const camAt = w => ({ x: w ? w.x : 0, y: w ? w.y : 0, z: 0 });
@@ -294,8 +284,6 @@ $('#btnAgain').onclick = () => playAgain();
 $('#btnMenu').onclick = toMenu; $('#btnQuit').onclick = toMenu;
 $('#btnResume').onclick = () => togglePause(false); $('#btnPause').onclick = () => { if (S && (S.kind === 'host' || S.kind === 'client')) toMenu(); else togglePause(true); };
 $('#btnFs').onclick = toggleFs;
-$('#btnLocal').onclick = () => { AU.init(); AU.click(); $('#locOv').classList.add('on'); };
-$$('[data-np]').forEach(b => b.onclick = () => startLocal(+b.dataset.np));
 $('#name').value = save.name || '';
 $('#name').addEventListener('keydown', e => { if (e.key === 'Enter') startSolo(); e.stopPropagation(); });
 
@@ -351,8 +339,8 @@ function updateHUD() {
   G.board.forEach((w, i) => { const fu = flagUrl(w.flag); h += `<div class="l${isMine(w) ? ' me' : ''}"><span>${i + 1}. ${fu ? `<img src="${fu}" style="width:16px;height:11px;vertical-align:middle;border-radius:2px"> ` : ''}${esc(w.name)}</span><b>${w.len.toLocaleString()}</b></div>`; });
   if (P && P.alive && P.rank > 10) h += `<div class="l me"><span>${P.rank}. ${esc(P.name)}</span><b>${P.len.toLocaleString()}</b></div>`;
   $('#board').innerHTML = h;
-  if (S.kind === 'host') $('#roomTag').innerHTML = `${T('room')}: <bdi dir="ltr">${S.code}</bdi> · 👥 ${Object.keys(S.net.clients).length + 1}`;
-  if (S.kind === 'client') $('#roomTag').innerHTML = `${T('room')}: <bdi dir="ltr">${esc(S.code)}</bdi>`;
+  if (S.kind === 'host') $('#roomTag').innerHTML = `${T('room')}: <bdi dir="ltr">${S.code}</bdi> · 👥 ${Object.keys(S.net.clients).length + 1} · ${T('copyCode')}`;
+  if (S.kind === 'client') $('#roomTag').innerHTML = `${T('room')}: <bdi dir="ltr">${esc(S.code)}</bdi> · ${T('copyCode')}`;
   if (S.views.length === 1) {
     const m = $('#mini'), g = m.getContext('2d'), SZ = m.width, k = SZ / 2 / WORLD_R;
     g.clearRect(0, 0, SZ, SZ);
@@ -402,7 +390,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Space') { input.boost = true; e.preventDefault(); }
   if (/^Arrow/.test(e.code) && S) e.preventDefault();
   if (arcade.on) { arcadeKey(1, e.code, true); return; }
-  if (e.code === 'Escape' || e.code === 'KeyP') { const o = [...$$('.ov.on')].find(x => x.id !== 'deadOv' && x.id !== 'pauseOv'); if (o) o.classList.remove('on'); else togglePause(); }
+  if (e.code === 'Escape' || e.code === 'KeyP') { const o = [...$$('.ov.on')].find(x => x.id !== 'deadOv' && x.id !== 'pauseOv'); if (o) dismissOverlay(o); else togglePause(); }
   if (e.code === 'F11') { e.preventDefault(); toggleFs(); }
   if (e.code === 'Enter' && !S && !$$('.ov.on').length && document.activeElement !== $('#name')) startSolo();
   if (e.code === 'Enter' && S && $('#deadOv').classList.contains('on')) playAgain();
@@ -510,14 +498,15 @@ function frame(now) {
     const G = S.G;
     if (!paused) {
       readControls();
-      if (S.kind === 'client') S.net.update(dt, S.myAng || 0, S.myBoost);
+      if (S.kind === 'client') S.net.update(dt, S.myAng, S.myBoost);
+      if (!S) { requestAnimationFrame(frame); return; }
       G.step(dt);
       if (S.kind === 'host') S.net.update(dt);
       handleEvents(G);
       // رجوع اللاعبين بالجماعي/التلفزيون
       for (const pid in S.respawnAt) if (G.t >= S.respawnAt[pid]) {
         delete S.respawnAt[pid];
-        const info = S.kind === 'arcade' ? arcadeHuman(+pid) : S.lastInfo && S.lastInfo[pid];
+        const info = arcadeHuman(+pid);
         if (info) { const w = G.addHuman(info); const v = S.views.find(x => x.pid === +pid); if (v) v.cam = camAt(w); }
       }
     }
@@ -552,10 +541,9 @@ function handleEvents(G) {
     else if (ev.type === 'dead') {
       const w = ev.w;
       if (S.kind === 'solo' || (S.kind === 'host' && w.pid === 1)) showDeath(w.stats, ev.killer ? ev.killer.name : null, w.coins, w.gems, G.t - w.stats.start);
-      else if (S.kind === 'local' || S.kind === 'arcade') {
+      else if (S.kind === 'arcade') {
         AU.die(); vib(w.pid, 300);
-        if (S.kind === 'local' || w.pid === 1) earn(w.stats.peak, w.stats.kills, w.coins, w.gems);
-        S.lastInfo = S.lastInfo || {}; S.lastInfo[w.pid] = { pid: w.pid, name: w.name, skin: w.skin, flag: w.flag, lvl: w.lvl };
+        if (w.pid === 1) earn(w.stats.peak, w.stats.kills, w.coins, w.gems);
         S.respawnAt[w.pid] = G.t + 3;
       }
     }
@@ -564,61 +552,130 @@ function handleEvents(G) {
 }
 
 /* ---------------- أونلاين ---------------- */
-let onMq = null;
-async function openOnline() {
+let roomAttempt = null;
+const onlineOverlay = $('#onOv'), codeInput = $('#codeIn');
+function setRoomBusy(busy) {
+  $('#btnCreate').disabled = $('#btnJoin').disabled = codeInput.disabled = busy;
+}
+function openOnline() {
   AU.init(); AU.click(); save.name = myName(); persist();
-  $('#onOv').classList.add('on'); $('#onBody').classList.add('hide'); $('#btnRetry').classList.add('hide');
-  $('#onMsg').textContent = T('connecting'); $('#roomList').innerHTML = '';
-  try {
-    if (!onMq || !onMq.open) onMq = await netConnect();
-    $('#onMsg').textContent = ''; $('#onBody').classList.remove('hide');
-    renderRooms([]);
-    netWatchLobby(onMq, renderRooms);
-  } catch (e) { $('#onMsg').textContent = T('connFail'); $('#btnRetry').classList.remove('hide'); }
+  codeInput.placeholder = T('joinCode');
+  codeInput.setAttribute('aria-label', T('joinCode'));
+  onlineOverlay.classList.add('on');
+  $('#onMsg').textContent = T('onlineHelp');
 }
-function renderRooms(list) {
-  const box = $('#roomList'); box.innerHTML = '';
-  if (!list.length) { box.innerHTML = `<div class="msg">${T('noRooms')}</div>`; return; }
-  for (const r of list.sort((a, b) => b.ts - a.ts)) {
-    const b = document.createElement('button'); b.innerHTML = `<span>${esc(r.host)} · 👥 ${r.n}</span><b>${esc(r.code)}</b>`;
-    b.onclick = () => joinRoom(r.code); box.appendChild(b);
+function closeOnline() {
+  const attempt = roomAttempt;
+  roomAttempt = null;
+  if (attempt) {
+    clearTimeout(attempt.timer);
+    if (attempt.net) attempt.net.close();
   }
+  setRoomBusy(false);
+  onlineOverlay.classList.remove('on');
 }
-$('#btnOnline').onclick = openOnline; $('#btnRetry').onclick = openOnline;
-$('#btnOnClose').onclick = () => { $('#onOv').classList.remove('on'); };
-$('#btnCreate').onclick = () => {
-  if (!onMq) return;
+function dismissOverlay(overlay) {
+  if (overlay === onlineOverlay) closeOnline();
+  else overlay.classList.remove('on');
+}
+function endRoomAttempt(attempt, message) {
+  if (roomAttempt !== attempt) return;
+  roomAttempt = null;
+  clearTimeout(attempt.timer);
+  setRoomBusy(false);
+  $('#onMsg').textContent = message;
+}
+async function connectRoom(code, broker) {
+  if (roomAttempt) return;
   AU.click();
-  const code = roomCode(onMq.bi);
-  const G = new Game({ mode: 'host', humans: [Object.assign({ pid: 1 }, me())], bots: 14, foodTarget: 2200, skill: DIFF[save.diff] != null ? DIFF[save.diff] : 0.5 });
-  const net = new NetHost(G, onMq, code, myName());
-  S = { kind: 'host', G, net, code, views: [{ pid: 1, cam: camAt(G.humans[0]) }], respawnAt: {} };
-  onMq = null; enterGame(); toast(`${T('room')}: ${code} — ${T('shareCode')}`);
-};
-$('#btnJoin').onclick = () => { const c = ($('#codeIn').value || '').trim().toUpperCase(); if (c.length >= 4) joinRoom(c); };
-$('#codeIn').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('#btnJoin').click(); });
-async function joinRoom(code) {
-  AU.click();
-  const bi = +code.slice(-1);
-  $('#onMsg').textContent = T('waitingInit');
+  const attempt = {};
+  roomAttempt = attempt;
+  setRoomBusy(true);
+  $('#onMsg').textContent = T(code ? 'waitingInit' : 'connecting');
   try {
-    let mq = onMq;
-    if (!mq || !mq.open || (bi >= 0 && bi < BROKERS.length && mq.bi !== bi)) { if (mq) mq.close(); mq = await netConnect(isNaN(bi) ? null : bi); }
-    onMq = null;
+    const mq = await netConnect(broker);
+    if (roomAttempt !== attempt) { mq.close(); return; }
+    if (!code) {
+      code = roomCode(mq.bi);
+      const G = new Game({ mode: 'host', humans: [{ pid: 1, ...me() }], bots: 14, foodTarget: 2200, skill: DIFF[save.diff] ?? 0.5 });
+      const net = new NetHost(G, mq, code, myName());
+      mq.onclose = () => { if (S?.net === net) { toast(T('connFail')); toMenu(); } };
+      S = { kind: 'host', G, net, code, views: [{ pid: 1, cam: camAt(G.humans[0]) }], respawnAt: {} };
+      endRoomAttempt(attempt, '');
+      enterGame();
+      toast(T('shareCode'));
+      return;
+    }
     const net = new NetClient(mq, code, me());
-    const to = setTimeout(() => { if (!S || !S.G) { net.close(); $('#onMsg').textContent = T('connFail'); } }, 10000);
-    net.onInit = g => {
-      clearTimeout(to);
-      if (S && S.kind === 'client' && S.G) { S.G = g; return; }
-      S = { kind: 'client', G: g, net, code, views: [{ pid: 1, cam: { x: 0, y: 0, z: 0 } }], respawnAt: {} };
+    attempt.net = net;
+    function failJoin(key) {
+      if (roomAttempt !== attempt) return;
+      endRoomAttempt(attempt, T(key));
+      net.close();
+    }
+    attempt.timer = setTimeout(() => failJoin('roomMissing'), 8000);
+    net.onInit = G => {
+      if (S?.net === net) { S.views[0].cam = camAt(G.player); return; }
+      if (roomAttempt !== attempt) return;
+      S = { kind: 'client', G, net, code, views: [{ pid: 1, cam: camAt(G.player) }], respawnAt: {} };
+      endRoomAttempt(attempt, '');
       enterGame();
     };
-    net.onDead = m => { const st = Object.assign({ kills: 0, peak: 10, bestRank: 99 }, m.st || {}); showDeath(st, m.killer, m.coins | 0, m.gems | 0, (st.deadAt || 0) - (st.start || 0)); };
-    net.onFull = () => { clearTimeout(to); toast(T('roomFull')); net.close(); };
-    net.onBye = () => { toast(T('hostLeft')); toMenu(); };
+    net.onDead = m => {
+      if (S?.net !== net) return;
+      const st = Object.assign({ kills: 0, peak: 10, bestRank: 99 }, m.st || {});
+      showDeath(st, m.killer, m.coins | 0, m.gems | 0, (st.deadAt || 0) - (st.start || 0));
+    };
+    net.onFull = () => failJoin('roomFull');
+    net.onBye = () => {
+      if (S?.net === net) { toast(T('hostLeft')); toMenu(); }
+      else failJoin('roomMissing');
+    };
+    mq.onclose = () => {
+      if (S?.net === net) { toast(T('connFail')); toMenu(); }
+      else failJoin('connFail');
+    };
     net.join();
-  } catch (e) { $('#onMsg').textContent = T('connFail'); }
+  } catch (e) { endRoomAttempt(attempt, T('connFail')); }
 }
+$('#btnOnline').onclick = openOnline;
+$('#btnOnClose').onclick = closeOnline;
+$('#btnCreate').onclick = () => connectRoom();
+$('#btnJoin').onclick = () => {
+  const code = codeInput.value.replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 15)).trim().toUpperCase();
+  const broker = Number(code.slice(-1));
+  if (!/^[A-HJ-NP-Z2-9]{4}[0-9]$/.test(code) || broker >= BROKERS.length) {
+    $('#onMsg').textContent = T('invalidCode');
+    codeInput.focus();
+    return;
+  }
+  connectRoom(code, broker);
+};
+codeInput.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { e.stopPropagation(); closeOnline(); }
+  else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); $('#btnJoin').click(); }
+  else e.stopPropagation();
+});
+$('#roomTag').onclick = async () => {
+  if (!S?.code) return;
+  const code = S.code;
+  try {
+    if (!navigator.clipboard) throw new Error('clipboard unavailable');
+    await navigator.clipboard.writeText(code);
+    toast(T('codeCopied'));
+  } catch (e) {
+    const field = document.createElement('textarea');
+    field.value = code;
+    field.style.position = 'fixed';
+    field.style.opacity = '0';
+    document.body.appendChild(field);
+    field.select();
+    let copied = false;
+    try { copied = document.execCommand('copy'); } catch (error) { }
+    field.remove();
+    toast(copied ? T('codeCopied') : code);
+  }
+};
 
 /* ---------------- التلفزيون (IBRA ARCADE) ---------------- */
 // داخل تطبيق IBRA ARCADE: الموبايلات جويستكات — {ibraPlayers}, {ibraPad:{p,code,down}}, {ibraAxis:{p,x,y}}
@@ -681,7 +738,7 @@ if (CAP && CAP.Plugins) {
   try { CAP.Plugins.StatusBar && CAP.Plugins.StatusBar.hide(); } catch (e) { }
   try {
     CAP.Plugins.App && CAP.Plugins.App.addListener('backButton', () => {
-      const o = [...$$('.ov.on')].find(x => x.id !== 'deadOv' && x.id !== 'pauseOv'); if (o) { o.classList.remove('on'); return; }
+      const o = [...$$('.ov.on')].find(x => x.id !== 'deadOv' && x.id !== 'pauseOv'); if (o) { dismissOverlay(o); return; }
       if (S) { const P = myWorm(); if (P && P.alive && S.kind !== 'host' && S.kind !== 'client') { if (paused) toMenu(); else togglePause(true); } else toMenu(); return; }
       CAP.Plugins.App.exitApp();
     });

@@ -5,7 +5,7 @@
 
 const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
 const NET_PREFIX = 'ibraworm/v1/';
-const SNAP_HZ = 10;
+const SNAP_HZ = 15;
 
 /* ---------------- عميل MQTT صغير (3.1.1، QoS 0) ---------------- */
 class MiniMQTT {
@@ -16,7 +16,7 @@ class MiniMQTT {
   static pkt(h, ...parts) { let L = 0; for (const p of parts) L += p.length; const ln = MiniMQTT.len(L); const o = new Uint8Array(1 + ln.length + L); o[0] = h; o.set(ln, 1); let i = 1 + ln.length; for (const p of parts) { o.set(p, i); i += p.length; } return o; }
   connect(timeout) {
     return new Promise((res, rej) => {
-      let done = false; const fail = e => { if (!done) { done = true; try { this.ws.close(); } catch (x) { } rej(e); } };
+      let done = false; const fail = e => { if (!done) { done = true; clearTimeout(to); try { this.ws.close(); } catch (x) { } rej(e); } };
       const to = setTimeout(() => fail(new Error('timeout')), timeout || 6000);
       try { this.ws = new WebSocket(this.url, ['mqtt']); } catch (e) { return fail(e); }
       this.ws.binaryType = 'arraybuffer';
@@ -27,7 +27,7 @@ class MiniMQTT {
       };
       this.ws.onmessage = e => {
         const b = new Uint8Array(e.data); const n = new Uint8Array(this.buf.length + b.length); n.set(this.buf); n.set(b, this.buf.length); this.buf = n;
-        this.drain(type => { if (type === 2 && !done) { done = true; clearTimeout(to); this.open = true; this.ping = setInterval(() => this.raw(new Uint8Array([0xC0, 0])), 30000); res(this); } });
+        this.drain((type, body) => { if (type === 2 && !done) { if (body[1] !== 0) return fail(new Error('broker refused connection')); done = true; clearTimeout(to); this.open = true; this.ping = setInterval(() => this.raw(new Uint8Array([0xC0, 0])), 30000); res(this); } });
       };
       this.ws.onerror = () => fail(new Error('ws error'));
       this.ws.onclose = () => { this.open = false; clearInterval(this.ping); if (!done) fail(new Error('closed')); else if (this.onclose) this.onclose(); };
@@ -47,7 +47,7 @@ class MiniMQTT {
         const payload = new TextDecoder().decode(body.subarray(p));
         this.route(topic, payload);
       }
-      if (onType) onType(type);
+      if (onType) onType(type, body);
     }
   }
   route(topic, payload) {
@@ -72,7 +72,7 @@ class MiniMQTT {
 }
 
 async function netConnect(prefer) {
-  const order = prefer != null ? [prefer, ...BROKERS.keys()].filter((v, i, a) => a.indexOf(v) === i) : [...BROKERS.keys()];
+  const order = prefer != null ? [prefer] : [...BROKERS.keys()];
   for (const i of order) {
     try { const c = await new MiniMQTT(BROKERS[i]).connect(6000); c.bi = i; return c; } catch (e) { console.warn('broker', BROKERS[i], e.message); }
   }
@@ -87,6 +87,8 @@ class NetHost {
     this.base = NET_PREFIX + 'r/' + code + '/';
     this.clients = {}; // cid -> {name,skin,flag,lvl, worm, last}
     this.metaSent = new Set(); this.snapT = 0; this.metaT = 0; this.lobbyT = 0; this.closed = false;
+    game.netLog.fa.length = 0;
+    game.netLog.ia.length = 0;
     mq.sub(this.base + 'in', m => this.onIn(m));
     this.announce();
   }
@@ -116,9 +118,13 @@ class NetHost {
     const g = this.g;
     const food = g.food.filter(f => !f.dead).map(f => { const ci = FOOD_COLS.indexOf(f.c); return [f.id, f.x | 0, f.y | 0, (f.v * 10) | 0, ci >= 0 ? ci : f.c, f.big ? 1 : 0]; });
     const items = g.items.filter(i => !i.dead).map(i => [i.id, i.type, i.x | 0, i.y | 0]);
-    this.mq.pub(this.base + 'c/' + cid, { t: 'init', seed: g.seed, food, items, wm: this.allMeta(), you: this.clients[cid].worm.id });
+    this.mq.pub(this.base + 'c/' + cid, { t: 'init', seed: g.seed, food, items, wm: this.allMeta(), you: this.clients[cid].worm.id, w: [this.wormState(this.clients[cid].worm)] });
   }
   meta(w) { return [w.id, w.name, w.skin, w.flag, w.lvl, w.net || (w.pid ? 'host' : 0)]; }
+  wormState(w) {
+    const flags = (w.boosting ? 1 : 0) | (w.shield ? 2 : 0) | (w.magnetT > 0 ? 4 : 0) | (w.invT > 0 ? 8 : 0);
+    return [w.id, w.x | 0, w.y | 0, (angDiff(w.want, 0) * 100) | 0, (w.mass * 10) | 0, flags, (angDiff(w.ang, 0) * 100) | 0];
+  }
   allMeta() { return this.g.worms.filter(w => w.alive).map(w => this.meta(w)); }
   update(dt) {
     if (this.closed) return;
@@ -132,11 +138,11 @@ class NetHost {
     log.ev.length = 0;
     this.snapT -= dt;
     if (this.snapT > 0) return;
-    this.snapT = 1 / SNAP_HZ;
+    this.snapT += 1 / SNAP_HZ;
     const wm = [];
     for (const w of g.worms) if (w.alive && !this.metaSent.has(w.id)) { this.metaSent.add(w.id); wm.push(this.meta(w)); }
     this.metaT -= 1 / SNAP_HZ; if (this.metaT <= 0) { this.metaT = 3; wm.length = 0; wm.push(...this.allMeta()); }
-    const w = g.worms.filter(x => x.alive).map(x => [x.id, x.x | 0, x.y | 0, (x.want * 100) | 0, (x.mass * 10) | 0, (x.boosting ? 1 : 0) | (x.shield ? 2 : 0) | (x.magnetT > 0 ? 4 : 0) | (x.invT > 0 ? 8 : 0)]);
+    const w = g.worms.filter(x => x.alive).map(x => this.wormState(x));
     const msg = { t: 's', w };
     if (wm.length) msg.wm = wm;
     for (const k of ['fa', 'fr', 'ia', 'ir']) if (log[k].length) { msg[k] = log[k].slice(); log[k].length = 0; }
@@ -159,23 +165,24 @@ class NetClient {
   constructor(mq, code, me) {
     this.mq = mq; this.code = code; this.me = me; this.cid = 'c' + Math.random().toString(36).slice(2, 10);
     this.base = NET_PREFIX + 'r/' + code + '/'; this.g = null; this.sendT = 0; this.pingT = 0; this.lastSnap = Date.now(); this.closed = false;
-    this.pending = [];
     mq.sub(this.base + 'c/' + this.cid, m => this.onPrivate(m));
     mq.sub(this.base + 's', m => this.onSnap(m));
   }
-  join() { this.mq.pub(this.base + 'in', Object.assign({ t: 'join', cid: this.cid }, this.me)); this.joinedAt = Date.now(); }
+  join() { this.mq.pub(this.base + 'in', Object.assign({ t: 'join', cid: this.cid }, this.me)); this.la = this.lb = undefined; this.sendT = 0; }
   onPrivate(m) {
-    if (!m) return;
+    if (!m || this.closed) return;
     if (m.t === 'init') {
       if (!this.g) { this.g = new Game({ mode: 'client', bots: 0, foodTarget: 0 }); this.g.myId = this.cid; }
       this.g.applyInit(m); this.g.myId = this.cid; this.g.meta = {}; for (const w of m.wm) this.g.meta[w[0]] = w;
-      this.g.player = null; this.lastSnap = Date.now();
+      this.g.myWormId = m.you;
+      if (m.w) this.g.applySnap(m);
+      this.lastSnap = Date.now();
       if (this.onInit) this.onInit(this.g);
     } else if (m.t === 'dead') { if (this.onDead) this.onDead(m); }
     else if (m.t === 'full') { if (this.onFull) this.onFull(); }
   }
   onSnap(m) {
-    if (!m) return;
+    if (!m || this.closed) return;
     if (m.t === 'bye') { if (this.onBye) this.onBye(); return; }
     if (!this.g || m.t !== 's') return;
     this.lastSnap = Date.now();
@@ -186,21 +193,11 @@ class NetClient {
     if (this.closed) return;
     this.sendT -= dt; this.pingT -= dt;
     if (this.g && this.g.player && this.g.player.alive && this.sendT <= 0) {
-      this.sendT = 1 / 15;
-      const a = (ang * 100) | 0, b = boost ? 1 : 0;
-      if (a !== this.la || b !== this.lb || this.pingT <= 0) { this.la = a; this.lb = b; this.pingT = 2; this.mq.pub(this.base + 'in', { t: 'in', cid: this.cid, a, b }); }
+      this.sendT = 1 / 30;
+      const a = (angDiff(ang, 0) * 100) | 0, b = boost ? 1 : 0;
+      if (a !== this.la || b !== this.lb || this.pingT <= 0) { this.la = a; this.lb = b; this.pingT = 0.25; this.mq.pub(this.base + 'in', { t: 'in', cid: this.cid, a, b }); }
     } else if (this.pingT <= 0) { this.pingT = 3; this.mq.pub(this.base + 'in', { t: 'ping', cid: this.cid }); }
-    if (Date.now() - this.lastSnap > 9000 && this.onBye) { this.closed = true; this.onBye(); }
+    if (Date.now() - this.lastSnap > 9000 && this.onBye) this.onBye();
   }
-  close() { this.closed = true; try { this.mq.pub(this.base + 'in', { t: 'leave', cid: this.cid }); } catch (e) { } setTimeout(() => this.mq.close(), 200); }
-}
-
-// قائمة الغرف المفتوحة
-function netWatchLobby(mq, cb) {
-  const rooms = {};
-  mq.sub(NET_PREFIX + 'lobby/+', (m, topic) => {
-    const code = topic.split('/').pop();
-    if (!m || !m.ts || Date.now() - m.ts > 60000) delete rooms[code]; else rooms[code] = m;
-    cb(Object.values(rooms));
-  });
+  close() { if (this.closed) return; this.closed = true; try { this.mq.pub(this.base + 'in', { t: 'leave', cid: this.cid }); } catch (e) { } setTimeout(() => this.mq.close(), 200); }
 }

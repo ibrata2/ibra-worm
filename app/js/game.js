@@ -1,5 +1,5 @@
 // IBRA WORM — محرّك اللعبة: الدود، الأكل، الأغراض (مغناطيس/درع/عملات/جواهر)، التصادم، الذكاء، والرسم
-// الأوضاع: local (لاعب أو أكثر على نفس الجهاز) · host (صاحب الغرفة أونلاين) · client (منضم لغرفة)
+// الأوضاع: local (فردي أو IBRA ARCADE) · host (صاحب الغرفة أونلاين) · client (منضم لغرفة)
 'use strict';
 
 const WORLD_R = 5200;
@@ -61,13 +61,19 @@ class Worm {
     const r = this.r, mirror = this.g.mode === 'client';
     const tr = (5.4 - r * 0.045) * dt;
     this.ang += clamp(angDiff(this.want, this.ang), -tr, tr);
-    this.boosting = this.boost && (this.mass > 14 || mirror);
+    this.boosting = this.boost && (this.mass > 14 || (mirror && this !== this.g.player));
     const spd = this.boosting ? 540 : 255;
     this.x += Math.cos(this.ang) * spd * dt; this.y += Math.sin(this.ang) * spd * dt;
     if (mirror) { // نصحح باتجاه موقع الخادم
+      const elapsed = Math.min(dt, this.snapLead);
+      this.snapLead -= elapsed;
+      const turn = (5.4 - r * 0.045) * elapsed;
+      this.snapAngle += clamp(angDiff(this.snapWant, this.snapAngle), -turn, turn);
+      this.sx += Math.cos(this.snapAngle) * this.snapSpeed * elapsed;
+      this.sy += Math.sin(this.snapAngle) * this.snapSpeed * elapsed;
       const dx = this.sx - this.x, dy = this.sy - this.y;
       if (dx * dx + dy * dy > 400 * 400) { this.x = this.sx; this.y = this.sy; this.resetTrail(); }
-      else { this.x += dx * Math.min(1, dt * 6); this.y += dy * Math.min(1, dt * 6); }
+      else { this.x += dx * (1 - Math.exp(-dt * (this === this.g.player ? 4 : 9))); this.y += dy * (1 - Math.exp(-dt * (this === this.g.player ? 4 : 9))); }
     }
     const last = this.trail[this.trail.length - 1];
     if ((this.x - last.x) ** 2 + (this.y - last.y) ** 2 >= 9) this.trail.push({ x: this.x, y: this.y });
@@ -403,6 +409,7 @@ class Game {
 
   /* ============ الشبكة: عميل يطبّق لقطة من صاحب الغرفة ============ */
   applyInit(m) {
+    this.player = null; this.humans = [];
     this.seed = m.seed; this.food = []; this.items = []; this.worms = []; this.fid = 0;
     for (const f of m.food) this.addFoodNet(f);
     for (const it of m.items) this.spawnItem(it[1], it[2], it[3], it[0]);
@@ -417,15 +424,19 @@ class Game {
     if (m.wm) for (const w of m.wm) meta[w[0]] = w;
     const seen = new Set();
     for (const a of m.w || []) {
-      const [id, x, y, ang, mass, fl] = a; seen.add(id);
+      const [id, x, y, ang, mass, fl, heading = ang] = a; seen.add(id);
       let w = this.worms.find(q => q.id === id);
       if (!w) {
         const md = meta[id]; if (!md) continue;
-        w = new Worm(this, { id, name: md[1], skin: md[2], flag: md[3], lvl: md[4], net: md[5] || null, human: !!md[5], x, y, ang: ang / 100, mass: mass / 10, inv: 0 });
-        if (md[5] && md[5] === this.myId) { this.player = w; this.humans = [w]; w.pid = 1; }
+        w = new Worm(this, { id, name: md[1], skin: md[2], flag: md[3], lvl: md[4], net: md[5] || null, human: !!md[5], x, y, ang: heading / 100, mass: mass / 10, inv: 0 });
+        if (id === this.myWormId || (md[5] && md[5] === this.myId)) { this.player = w; this.humans = [w]; w.pid = 1; }
         this.worms.push(w);
       }
-      w.sx = x; w.sy = y; w.want = ang / 100; w.mass = mass / 10; w.boost = !!(fl & 1); w.shield = !!(fl & 2); w.magnetT = fl & 4 ? 1 : 0; w.invT = fl & 8 ? 1 : 0;
+      w.sx = x; w.sy = y;
+      w.snapAngle = heading / 100; w.snapWant = ang / 100;
+      w.snapSpeed = fl & 1 ? 540 : 255; w.snapLead = 0.2;
+      if (w !== this.player) { w.want = w.snapWant; w.boost = !!(fl & 1); }
+      w.mass = mass / 10; w.shield = !!(fl & 2); w.magnetT = fl & 4 ? 1 : 0; w.invT = fl & 8 ? 1 : 0;
     }
     for (const w of this.worms) if (!seen.has(w.id) && w.alive) { w.alive = false; this.burst(w.x, w.y, w.spr.sk.food, 18, w.r); }
     this.worms = this.worms.filter(w => w.alive);
