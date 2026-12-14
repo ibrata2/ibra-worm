@@ -273,6 +273,13 @@ function startStory() {
   G.story = new StoryStage(G, level, mass);
   S = { kind: 'story', G, views: [{ pid: 1, cam: camAt(G.player) }], respawnAt: {} };
   enterGame();
+  paused = true;
+  const st = G.story, language = save.lang === 'ar' ? 0 : 1;
+  $('#storyTitle').textContent = T('storyStage') + ' ' + level + ' · ' + st.chapter.title[language];
+  $('#storyPlot').textContent = st.chapter.plot[language];
+  $('#storyGoal').textContent = T('storyFood') + ' ' + st.goal + (st.bonus ? '' : ' · ' + T('storyFight'));
+  $('#storyOv').classList.add('on');
+  $('#btnStoryGo').focus();
 }
 function finishStoryStage(G) {
   const { story, player } = G;
@@ -290,6 +297,8 @@ function finishStoryStage(G) {
   toast(unlocked.length ? T('storyGift') + ' ' + unlocked.map(id => skName(skinById(id))).join(' · ') : T('storyCleared'));
 }
 $('#btnStory').onclick = startStory;
+$('#btnStoryGo').onclick = () => { $('#storyOv').classList.remove('on'); paused = false; $('#btnStoryGo').blur(); };
+$('#btnStoryExit').onclick = () => toMenu();
 function startSolo() {
   AU.init(); AU.click(); save.name = myName(); persist();
   const G = new Game({ humans: [Object.assign({ pid: 1 }, me())], bots: BOTS[save.bots] || 22, skill: DIFF[save.diff] != null ? DIFF[save.diff] : 0.5 });
@@ -306,6 +315,7 @@ function toMenu() {
   $('#menu').classList.remove('hide'); renderMenu();
 }
 function togglePause(force) {
+  if ($('#storyOv').classList.contains('on')) return;
   if (!S || S.kind === 'host' || S.kind === 'client') return; // أونلاين ما يتوقف
   const P = myWorm(); if (S.kind === 'solo' && (!P || !P.alive)) return;
   paused = force != null ? force : !paused; $('#pauseOv').classList.toggle('on', paused); if (paused) AU.boost(false);
@@ -365,7 +375,7 @@ function updateHUD() {
     $('#sMore').textContent = `${T('kills')}: ${P ? P.stats.kills : 0} · ${T('rank')}: ${P && P.rank ? P.rank : '-'}/${G.total || 0} · 🪙 ${P ? P.coins : 0}` + (P && P.gems ? ` · 💎 ${P.gems}` : '');
     if (G.story) {
       const st = G.story, bosses = G.worms.filter(w => w.ai && w.alive).length;
-      $('#sMore').textContent = T('storyStage') + ' ' + st.level + ' · ' + (st.cleared ? T('storyGate_' + st.next) : T('storyFood') + ' ' + Math.min(st.eaten, st.goal) + '/' + st.goal + ' · ' + T('storyBoss') + ' ' + bosses);
+      $('#sMore').textContent = st.chapter.title[save.lang === 'ar' ? 0 : 1] + ' · ' + (st.cleared ? T('storyGate_' + st.next) : T('storyFood') + ' ' + Math.min(st.eaten, st.goal) + '/' + st.goal + ' · ' + T('storyBoss') + ' ' + bosses);
     }
     let pw = '';
     if (P && P.alive && P.shield) pw += `<div style="color:#8fd4ff">🛡️ ${T('pShield').replace(/[🛡️!]/g, '').trim()}</div>`;
@@ -619,7 +629,8 @@ function closeOnline() {
   onlineOverlay.classList.remove('on');
 }
 function dismissOverlay(overlay) {
-  if (overlay === onlineOverlay) closeOnline();
+  if (overlay.id === 'storyOv') toMenu();
+  else if (overlay === onlineOverlay) closeOnline();
   else overlay.classList.remove('on');
 }
 function endRoomAttempt(attempt, message) {

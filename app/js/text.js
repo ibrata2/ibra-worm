@@ -102,3 +102,6 @@ Object.assign(TXT.en, {
   snakes: 'Snakes', birds: 'Birds', wild: 'Wild animals', pets: 'Pets',
   cute: 'Cute', street: 'Street', space: 'Space'
 });
+
+Object.assign(TXT.ar, { storyGo: 'ابدأ المرحلة', storyFight: 'اهزم الحراس وافتح البوابة' });
+Object.assign(TXT.en, { storyGo: 'Start stage', storyFight: 'Defeat the guardians and open the gate' });

@@ -57,13 +57,16 @@ class Worm {
   pullR() { return (this.r * 2.1 + 34) * (this.magnetT > 0 ? 3.2 : 1) * (this.lvl >= 3 ? 1.25 : 1); }
 
   update(dt) {
-    if (this.ai) this.think(dt);
+    if (this.ai) {
+      this.think(dt);
+      if (this.g.story) this.g.story.steerBoss(this, dt);
+    }
     const r = this.r, mirror = this.g.mode === 'client';
     const steering = angDiff(this.want, this.ang);
     const storyPlayer = this.g.mode === 'story' && this === this.g.player;
-    const turnRate = storyPlayer ? 13 : 5.4 - r * 0.045;
+    const turnRate = storyPlayer ? 13 : this.ai?.wallT > 0 ? 9 : 5.4 - r * 0.045;
     this.ang += clamp(steering, -turnRate * dt, turnRate * dt);
-    const turnSpeed = storyPlayer ? clamp(1 - Math.abs(steering) / 2.2, 0.08, 1) : 1;
+    const turnSpeed = storyPlayer || this.ai?.wallT > 0 ? clamp(1 - Math.abs(steering) / 2.2, 0.08, 1) : 1;
     this.boosting = this.boost && turnSpeed > 0.7 && (this.mass > 14 || (mirror && this !== this.g.player));
     const spd = (this.boosting ? 540 : 255) * turnSpeed;
     this.x += Math.cos(this.ang) * spd * dt; this.y += Math.sin(this.ang) * spd * dt;
