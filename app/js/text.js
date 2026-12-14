@@ -83,3 +83,22 @@ Object.assign(TXT.en, {
   tvSkin: 'X / Y change skin', waitingPlayers: 'Waiting for players…', player: 'Player', newLv: 'New star',
   rarity: 'Rarity',
 });
+
+Object.assign(TXT.ar, {
+  story: 'طور القصة', storyStage: 'المرحلة', storyFood: 'الأكل', storyBoss: 'وحوش',
+  retryStage: 'أعد المرحلة', storyGift: 'انفتح سكن', storyCleared: 'كملت المرحلة',
+  storyLocked: 'مقفلة', storyGate_maze: 'المتاهة', storyGate_lava: 'بوابة اللافا',
+  storyGate_space: 'البوابة الفضائية', storyGate_bonus: 'بوابة البونص',
+  returnRoom: 'ارجع لنفس الغرفة', returningRoom: 'دترجع لنفس الغرفة…',
+  snakes: 'أفاعي', birds: 'طيور', wild: 'حيوانات متوحشة', pets: 'حيوانات أليفة',
+  cute: 'بناتي', street: 'شبابي', space: 'فضائي'
+});
+Object.assign(TXT.en, {
+  story: 'Story mode', storyStage: 'Stage', storyFood: 'Food', storyBoss: 'Bosses',
+  retryStage: 'Retry stage', storyGift: 'Skin unlocked', storyCleared: 'Stage cleared',
+  storyLocked: 'Locked', storyGate_maze: 'Maze', storyGate_lava: 'Lava gate',
+  storyGate_space: 'Space gate', storyGate_bonus: 'Bonus gate',
+  returnRoom: 'Respawn in room', returningRoom: 'Respawning in this room…',
+  snakes: 'Snakes', birds: 'Birds', wild: 'Wild animals', pets: 'Pets',
+  cute: 'Cute', street: 'Street', space: 'Space'
+});

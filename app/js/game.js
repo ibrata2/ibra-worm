@@ -111,6 +111,7 @@ class Worm {
     const g = this.g, r = this.r; let dg = 0;
     for (const k of [0.35, 0.7, 1]) {
       const px = this.x + Math.cos(this.ang + a) * dist * k, py = this.y + Math.sin(this.ang + a) * dist * k;
+      if (g.story?.blocked(px, py, r + 12)) { dg += 2; continue; }
       if (px * px + py * py > (WORLD_R - r * 2 - 30) ** 2) { dg += 1.6 - k; continue; }
       let hit = false;
       g.segGrid.each(px, py, r + 70, s => {
@@ -174,7 +175,7 @@ class Game {
     this.worms = []; this.food = []; this.items = []; this.fx = []; this.parts = [];
     this.segGrid = new SGrid(); this.foodGrid = new SGrid();
     this.botCount = opt.bots != null ? opt.bots : 22; this.skill = opt.skill != null ? opt.skill : 0.5;
-    this.foodTarget = opt.foodTarget || 3000;
+    this.foodTarget = opt.foodTarget ?? 3000;
     this.events = []; this.board = []; this.boardT = 0; this.total = 0;
     this.respawn = !!opt.respawn;
     this.seed = opt.seed || ((Math.random() * 1e9) | 0);
@@ -184,7 +185,7 @@ class Game {
     if (this.mode !== 'client') {
       const R = rngFrom(this.seed);
       for (let i = 0; i < this.foodTarget; i++) this.spawnFood(R);
-      for (const t in ITEM_TARGET) for (let i = 0; i < ITEM_TARGET[t]; i++) this.spawnItem(t);
+      if (this.mode !== 'story') for (const t in ITEM_TARGET) for (let i = 0; i < ITEM_TARGET[t]; i++) this.spawnItem(t);
       for (const h of opt.humans || []) this.addHuman(h);
       for (let i = 0; i < this.botCount; i++) this.spawnBot(true);
     }
@@ -288,6 +289,7 @@ class Game {
         this.events.push({ type: 'kill', w: killer, streak: st.streak, name: w.name });
       }
     }
+    if (this.story && w.ai && killer === this.player) this.story.rewards.add(w.skin);
     if (w.human) this.events.push({ type: 'dead', w, killer });
   }
   burst(x, y, c, n, r) { for (let k = 0; k < n; k++) { const a = Math.random() * TAU, sp = 60 + Math.random() * 260; this.parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: 0, life: 0.6 + Math.random() * 0.5, c, r: r * (0.15 + Math.random() * 0.2) }); } }
@@ -356,6 +358,7 @@ class Game {
         const dx = hx - f.x, dy = hy - f.y, d = Math.hypot(dx, dy);
         if (d < r * 0.75 + f.r * 0.5) {
           this.eatFood(f); w.mass += f.v; w.eatT = 0.28;
+          if (this.story && w === this.player) this.story.eaten++;
           if (w.human) this.events.push({ type: 'eat', w, v: f.v });
         } else if (d < pull) {
           const k = Math.min(1, dt * (8 + 120 / (d + 10)) * (w.magnetT > 0 ? 1.6 : 1));
@@ -401,7 +404,7 @@ class Game {
     if (this.food.length > 6500) { const cut = this.food.splice(0, this.food.length - 6500); if (this.netLog) for (const f of cut) this.netLog.fr.push(f.id); }
     this.items = this.items.filter(i => !i.dead);
     const cnt = {}; for (const i of this.items) cnt[i.type] = (cnt[i.type] || 0) + 1;
-    for (const t in ITEM_TARGET) if ((cnt[t] || 0) < ITEM_TARGET[t] && Math.random() < dt * (t === 'coin' ? 6 : 0.6)) this.spawnItem(t);
+    if (!this.story) for (const t in ITEM_TARGET) if ((cnt[t] || 0) < ITEM_TARGET[t] && Math.random() < dt * (t === 'coin' ? 6 : 0.6)) this.spawnItem(t);
     this.worms = this.worms.filter(w => w.alive || (w.pid && !this.respawn && this.mode === 'local'));
     const bots = this.worms.filter(w => !w.human).length;
     if (bots < this.botCount && Math.random() < dt * 2) this.spawnBot(false);
@@ -476,6 +479,7 @@ class Game {
     ctx.beginPath(); ctx.arc(0, 0, WORLD_R + 8, 0, TAU); ctx.stroke();
     ctx.lineWidth = 6; ctx.strokeStyle = '#e5283e'; ctx.beginPath(); ctx.arc(0, 0, WORLD_R, 0, TAU); ctx.stroke();
 
+    if (this.story) this.story.draw(ctx, this.t);
     const tt = this.t;
     for (const f of this.food) {
       if (!inView(f.x, f.y, 30)) continue;
@@ -559,6 +563,10 @@ class Game {
     }
     const hr = r * 1.1;
     if (!inView(w.x, w.y, hr * 3)) return;
+    if (w.spr.sk.top) {
+      ctx.save(); ctx.translate(w.x, w.y); ctx.rotate(w.ang);
+      drawTopHead(ctx, w.spr.sk, r); ctx.restore(); return;
+    }
     ctx.drawImage(arr[0], w.x - hr, w.y - hr, hr * 2, hr * 2);
     const sk = w.spr.sk, a = w.ang, ca = Math.cos(a), sa = Math.sin(a);
     if (w.eatT > 0) {
@@ -609,6 +617,10 @@ class Game {
       if (flip < 0) ctx.scale(1, -1); ctx.rotate(-a); ctx.translate(-s.x, -s.y);
     }
     if (!inView(w.x, w.y, r * 4)) return;
+    if (w.skin === 'cobra') {
+      ctx.save(); ctx.translate(w.x, w.y); ctx.rotate(w.ang);
+      drawTopHead(ctx, spr.sk, r); ctx.restore(); return;
+    }
     const Hd = spr.head, kh = k * 1.06 * (w.eatT > 0 ? 1 + Math.min(1, w.eatT / 0.12) * 0.06 : 1);
     const hw = Hd.naturalWidth * kh, hh = Hd.naturalHeight * kh, a = w.ang, flip = Math.cos(a) < 0 ? -1 : 1;
     ctx.translate(w.x, w.y); ctx.rotate(a); if (flip < 0) ctx.scale(1, -1);

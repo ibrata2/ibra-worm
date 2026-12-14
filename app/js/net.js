@@ -109,6 +109,12 @@ class NetHost {
       this.sendInit(m.cid);
       this.announce();
       if (this.onChange) this.onChange();
+    } else if (m.t === 'respawn' && c) {
+      c.last = Date.now();
+      if (!c.worm.alive) {
+        c.worm = this.g.addHuman({ name: c.name, skin: SKINS.some(s => s.id === c.skin) ? c.skin : 'classic', flag: c.flag, lvl: Math.min(3, c.lvl), net: m.cid });
+      }
+      this.sendInit(m.cid);
     } else if (m.t === 'in' && c && c.worm && c.worm.alive) {
       c.last = Date.now(); c.worm.want = m.a / 100; c.worm.boost = !!m.b;
     } else if (m.t === 'ping' && c) c.last = Date.now();
@@ -118,7 +124,7 @@ class NetHost {
     const g = this.g;
     const food = g.food.filter(f => !f.dead).map(f => { const ci = FOOD_COLS.indexOf(f.c); return [f.id, f.x | 0, f.y | 0, (f.v * 10) | 0, ci >= 0 ? ci : f.c, f.big ? 1 : 0]; });
     const items = g.items.filter(i => !i.dead).map(i => [i.id, i.type, i.x | 0, i.y | 0]);
-    this.mq.pub(this.base + 'c/' + cid, { t: 'init', seed: g.seed, food, items, wm: this.allMeta(), you: this.clients[cid].worm.id, w: [this.wormState(this.clients[cid].worm)] });
+    this.mq.pub(this.base + 'c/' + cid, { t: 'init', respawn: true, seed: g.seed, food, items, wm: this.allMeta(), you: this.clients[cid].worm.id, w: [this.wormState(this.clients[cid].worm)] });
   }
   meta(w) { return [w.id, w.name, w.skin, w.flag, w.lvl, w.net || (w.pid ? 'host' : 0)]; }
   wormState(w) {
@@ -169,9 +175,15 @@ class NetClient {
     mq.sub(this.base + 's', m => this.onSnap(m));
   }
   join() { this.mq.pub(this.base + 'in', Object.assign({ t: 'join', cid: this.cid }, this.me)); this.la = this.lb = undefined; this.sendT = 0; }
+  respawn() {
+    if (this.canRespawn) this.respawnT = 0;
+    else this.join();
+  }
   onPrivate(m) {
     if (!m || this.closed) return;
     if (m.t === 'init') {
+      this.respawnT = null;
+      this.canRespawn = !!m.respawn;
       if (!this.g) { this.g = new Game({ mode: 'client', bots: 0, foodTarget: 0 }); this.g.myId = this.cid; }
       this.g.applyInit(m); this.g.myId = this.cid; this.g.meta = {}; for (const w of m.wm) this.g.meta[w[0]] = w;
       this.g.myWormId = m.you;
@@ -191,6 +203,13 @@ class NetClient {
   }
   update(dt, ang, boost) {
     if (this.closed) return;
+    if (this.respawnT != null) {
+      this.respawnT -= dt;
+      if (this.respawnT <= 0) {
+        this.respawnT = 1;
+        this.mq.pub(this.base + 'in', { t: 'respawn', cid: this.cid });
+      }
+    }
     this.sendT -= dt; this.pingT -= dt;
     if (this.g && this.g.player && this.g.player.alive && this.sendT <= 0) {
       this.sendT = 1 / 30;

@@ -4,7 +4,7 @@ const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
 
 /* ---------------- الحفظ ---------------- */
-const DEF = { name: '', skin: 'classic', pts: 0, best: 0, games: 0, coins: 0, gems: 0, owned: [], lv: {}, flag: 'iq', lang: 'ar', theme: 'paper', sound: 1, bots: 'normal', diff: 'mid', ctrl: 'stick', quality: 'high' };
+const DEF = { name: '', skin: 'classic', pts: 0, best: 0, games: 0, coins: 0, gems: 0, owned: [], lv: {}, flag: 'iq', lang: 'ar', theme: 'paper', sound: 1, bots: 'normal', diff: 'mid', ctrl: 'stick', quality: 'high', storyLevel: 1, storyMass: 18 };
 let save = Object.assign({}, DEF);
 try { save = Object.assign(save, JSON.parse(localStorage.getItem('ibraworm') || '{}')); } catch (e) { }
 function persist() { try { localStorage.setItem('ibraworm', JSON.stringify(save)); } catch (e) { } }
@@ -109,6 +109,11 @@ function drawSkinPreview(c, id, lvl, wave) {
   } else {
     for (let i = 0; i < n; i++) { const p = pts[i], t = i < 6 ? 0.55 + i / 6 * 0.45 : 1, rr = r * t; g.drawImage(spr.arr[(n - 1 - i) % spr.arr.length], p.x - rr, p.y - rr, rr * 2, rr * 2); }
     const h = pts[n - 1], a = Math.atan2(h.y - pts[n - 2].y, h.x - pts[n - 2].x), hr = r * 1.1;
+    if (sk.top) {
+      g.save(); g.translate(h.x, h.y); g.rotate(a);
+      drawTopHead(g, sk, r); g.restore();
+      return;
+    }
     g.drawImage(spr.arr[0], h.x - hr, h.y - hr, hr * 2, hr * 2);
     const big = sk.eye === 'big', er = r * (big ? 0.46 : 0.34), sep = big ? 0.75 : 0.62;
     for (const s of [-1, 1]) {
@@ -140,20 +145,20 @@ $('#skinPrev').onclick = () => openShop();
 
 /* ---------------- المتجر ---------------- */
 let shopTab = 'all';
-const TABS = ['all', 'common', 'rare', 'epic', 'legend', 'pattern'];
+const TABS = ['all', 'snakes', 'birds', 'wild', 'pets', 'cute', 'street', 'space', 'common', 'rare', 'epic', 'legend', 'pattern'];
 function openShop() { AU.init(); AU.click(); renderShop(); $('#shopOv').classList.add('on'); }
 $('#btnShop').onclick = openShop;
 function renderShop() {
   renderMenu();
   const tabs = $('#shopTabs'); tabs.innerHTML = '';
   for (const t of TABS) {
-    const b = document.createElement('button'); b.textContent = t === 'all' ? T('all') : RARITY[t][save.lang] || RARITY[t].ar;
-    if (t !== 'all') b.style.color = shopTab === t ? '' : RARITY[t].c;
+    const b = document.createElement('button'); b.textContent = RARITY[t] ? RARITY[t][save.lang] || RARITY[t].ar : T(t);
+    if (RARITY[t]) b.style.color = shopTab === t ? '' : RARITY[t].c;
     if (shopTab === t) b.className = 'on'; b.onclick = () => { shopTab = t; AU.click(); renderShop(); }; tabs.appendChild(b);
   }
   const grid = $('#shopGrid'); grid.innerHTML = '';
   const order = { common: 1, rare: 2, epic: 3, legend: 4, pattern: 0 };
-  const list = SKINS.filter(s => shopTab === 'all' || s.rarity === shopTab).sort((a, b) => (owns(b.id) - owns(a.id)) || (order[a.rarity] - order[b.rarity]) || (a.cost - b.cost));
+  const list = SKINS.filter(s => shopTab === 'all' || (s.rarity === shopTab || s.category === shopTab)).sort((a, b) => (owns(b.id) - owns(a.id)) || (order[a.rarity] - order[b.rarity]) || (a.cost - b.cost));
   for (const sk of list) {
     const own = owns(sk.id), lv = lvOf(sk.id), eq = save.skin === sk.id, R = RARITY[sk.rarity];
     const d = document.createElement('div'); d.className = 'sk' + (eq ? ' eq' : '');
@@ -250,6 +255,7 @@ function me() { return { name: myName(), skin: save.skin, flag: save.flag, lvl: 
 
 function enterGame() {
   paused = false; input.ang = null; input.boost = false;
+  $('#btnAgain').textContent = T(S.net ? 'returnRoom' : S.kind === 'story' ? 'retryStage' : 'again');
   $('#menu').classList.add('hide'); $('#hud').classList.remove('hide'); $('#tvLobby').classList.remove('on');
   $$('.ov').forEach(o => o.classList.remove('on'));
   const multi = S.views.length > 1;
@@ -259,6 +265,31 @@ function enterGame() {
   const h = $('#hint'); h.classList.remove('off'); clearTimeout(h._t); h._t = setTimeout(() => h.classList.add('off'), 5000);
   if (multi) h.classList.add('off');
 }
+function startStory() {
+  AU.init(); AU.click(); save.name = myName(); persist();
+  const level = Math.max(1, Math.trunc(Number(save.storyLevel) || 1));
+  const mass = clamp(Number(save.storyMass) || 18, 18, 380);
+  const G = new Game({ mode: 'story', humans: [{ pid: 1, ...me() }], foodTarget: 0, bots: 0 });
+  G.story = new StoryStage(G, level, mass);
+  S = { kind: 'story', G, views: [{ pid: 1, cam: camAt(G.player) }], respawnAt: {} };
+  enterGame();
+}
+function finishStoryStage(G) {
+  const { story, player } = G;
+  const unlocked = [...story.rewards].filter(id => !owns(id));
+  save.owned.push(...unlocked);
+  save.coins += 15 + Math.min(story.level, 80) * 3 + player.coins * 5;
+  save.gems += player.gems + (story.bonus ? 2 : 1);
+  if (story.bonus) {
+    save.skin = player.skin;
+    save.lv[player.skin] = player.lvl;
+  }
+  save.storyMass = Math.min(380, Math.max(18, player.mass * 0.7));
+  save.storyLevel = story.level + 1;
+  startStory();
+  toast(unlocked.length ? T('storyGift') + ' ' + unlocked.map(id => skName(skinById(id))).join(' · ') : T('storyCleared'));
+}
+$('#btnStory').onclick = startStory;
 function startSolo() {
   AU.init(); AU.click(); save.name = myName(); persist();
   const G = new Game({ humans: [Object.assign({ pid: 1 }, me())], bots: BOTS[save.bots] || 22, skill: DIFF[save.diff] != null ? DIFF[save.diff] : 0.5 });
@@ -296,8 +327,9 @@ function playAgain() {
   $('#deadOv').classList.remove('on');
   if (!S) return startSolo();
   if (S.kind === 'solo') return startSolo();
+  if (S.kind === 'story') return startStory();
   if (S.kind === 'host') { const w = S.G.addHuman(Object.assign({ pid: 1 }, me())); S.views[0].cam = camAt(w); return; }
-  if (S.kind === 'client') { S.net.me = me(); S.net.join(); return; }
+  if (S.kind === 'client') { toast(T('returningRoom')); S.net.respawn(); return; }
 }
 
 /* ---------------- الموت والأرباح ---------------- */
@@ -317,7 +349,8 @@ function showDeath(st, killer, coins, gems, time) {
   let extra = `${T('earned')} +${r.earned.toLocaleString()} 🪙` + (gems ? ` · +${gems} 💎` : '');
   if (r.newBest) extra = T('newBest') + ' · ' + extra;
   $('#dExtra').textContent = extra;
-  setTimeout(() => { if (S && !(myWorm() && myWorm().alive)) $('#deadOv').classList.add('on'); }, 900);
+  const session = S;
+  setTimeout(() => { if (S === session && !(myWorm() && myWorm().alive)) $('#deadOv').classList.add('on'); }, 900);
 }
 
 /* ---------------- الواجهة أثناء اللعب ---------------- */
@@ -330,6 +363,10 @@ function updateHUD() {
     const st = P ? P.stats : null;
     $('#sLen').textContent = (P && P.alive ? P.len : st ? Math.floor(st.peak * 10) : 0).toLocaleString();
     $('#sMore').textContent = `${T('kills')}: ${P ? P.stats.kills : 0} · ${T('rank')}: ${P && P.rank ? P.rank : '-'}/${G.total || 0} · 🪙 ${P ? P.coins : 0}` + (P && P.gems ? ` · 💎 ${P.gems}` : '');
+    if (G.story) {
+      const st = G.story, bosses = G.worms.filter(w => w.ai && w.alive).length;
+      $('#sMore').textContent = T('storyStage') + ' ' + st.level + ' · ' + (st.cleared ? T('storyGate_' + st.next) : T('storyFood') + ' ' + Math.min(st.eaten, st.goal) + '/' + st.goal + ' · ' + T('storyBoss') + ' ' + bosses);
+    }
     let pw = '';
     if (P && P.alive && P.shield) pw += `<div style="color:#8fd4ff">🛡️ ${T('pShield').replace(/[🛡️!]/g, '').trim()}</div>`;
     if (P && P.alive && P.magnetT > 0) pw += `<div style="color:#ff8a95">🧲 ${Math.ceil(P.magnetT)}</div>`;
@@ -342,10 +379,16 @@ function updateHUD() {
   if (S.kind === 'host') $('#roomTag').innerHTML = `${T('room')}: <bdi dir="ltr">${S.code}</bdi> · 👥 ${Object.keys(S.net.clients).length + 1} · ${T('copyCode')}`;
   if (S.kind === 'client') $('#roomTag').innerHTML = `${T('room')}: <bdi dir="ltr">${esc(S.code)}</bdi> · ${T('copyCode')}`;
   if (S.views.length === 1) {
-    const m = $('#mini'), g = m.getContext('2d'), SZ = m.width, k = SZ / 2 / WORLD_R;
+    const m = $('#mini'), g = m.getContext('2d'), SZ = m.width, k = SZ / 2 / (G.story ? STORY_EDGE * 1.45 : WORLD_R);
     g.clearRect(0, 0, SZ, SZ);
     g.fillStyle = 'rgba(14,12,10,.55)'; g.beginPath(); g.arc(SZ / 2, SZ / 2, SZ / 2 - 2, 0, 6.28); g.fill();
     g.strokeStyle = 'rgba(229,40,62,.8)'; g.lineWidth = 3; g.stroke();
+    if (G.story) {
+      g.fillStyle = G.story.world.wall;
+      for (const b of G.story.walls) g.fillRect(SZ / 2 + b.x * k, SZ / 2 + b.y * k, b.w * k, b.h * k);
+      const p = G.story.portal; g.fillStyle = G.story.cleared ? '#7aff91' : '#aaa';
+      g.fillRect(SZ / 2 + p.x * k - 3, SZ / 2 + p.y * k - 3, 6, 6);
+    }
     for (const w of G.worms) {
       if (!w.alive || w === P || (w.mass < 300 && !w.human)) continue;
       g.fillStyle = w.human ? 'rgba(58,168,255,.9)' : 'rgba(255,255,255,.45)'; g.beginPath(); g.arc(SZ / 2 + w.x * k, SZ / 2 + w.y * k, 2 + Math.min(6, w.mass / 600), 0, 6.28); g.fill();
@@ -501,6 +544,7 @@ function frame(now) {
       if (S.kind === 'client') S.net.update(dt, S.myAng, S.myBoost);
       if (!S) { requestAnimationFrame(frame); return; }
       G.step(dt);
+      if (G.story?.update(G)) { finishStoryStage(G); requestAnimationFrame(frame); return; }
       if (S.kind === 'host') S.net.update(dt);
       handleEvents(G);
       // رجوع اللاعبين بالجماعي/التلفزيون
@@ -540,7 +584,7 @@ function handleEvents(G) {
     else if (ev.type === 'rank') AU.rank();
     else if (ev.type === 'dead') {
       const w = ev.w;
-      if (S.kind === 'solo' || (S.kind === 'host' && w.pid === 1)) showDeath(w.stats, ev.killer ? ev.killer.name : null, w.coins, w.gems, G.t - w.stats.start);
+      if (S.kind === 'solo' || S.kind === 'story' || (S.kind === 'host' && w.pid === 1)) showDeath(w.stats, ev.killer ? ev.killer.name : null, w.coins, w.gems, G.t - w.stats.start);
       else if (S.kind === 'arcade') {
         AU.die(); vib(w.pid, 300);
         if (w.pid === 1) earn(w.stats.peak, w.stats.kills, w.coins, w.gems);
@@ -615,7 +659,7 @@ async function connectRoom(code, broker) {
     }
     attempt.timer = setTimeout(() => failJoin('roomMissing'), 8000);
     net.onInit = G => {
-      if (S?.net === net) { S.views[0].cam = camAt(G.player); return; }
+      if (S?.net === net) { S.views[0].cam = camAt(G.player); input.ang = null; input.boost = false; return; }
       if (roomAttempt !== attempt) return;
       S = { kind: 'client', G, net, code, views: [{ pid: 1, cam: camAt(G.player) }], respawnAt: {} };
       endRoomAttempt(attempt, '');
