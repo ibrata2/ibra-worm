@@ -139,6 +139,72 @@ const IMG_SKINS = [
 ];
 for (const [id, ar, en, rarity, cost, gems, food] of IMG_SKINS) SKINS.push({ id, img: true, name: { ar, en }, rarity, cost, gems, food, eye: null });
 for (const s of SKINS) if (!s.rarity) s.rarity = 'pattern';
+
+const TOP_SKINS = [
+  ['viper_top', 'أفعى صحراوية', 'Desert Viper', 'snakes', '#bf8852', '#4f3026'],
+  ['python_top', 'بايثون الغابة', 'Jungle Python', 'snakes', '#80994c', '#343925'],
+  ['cobra_top', 'كوبرا سوداء', 'Black Cobra', 'snakes', '#575663', '#212330'],
+  ['eagle_top', 'عقاب', 'Eagle', 'birds', '#a37047', '#503023'],
+  ['owl_top', 'بومة', 'Owl', 'birds', '#b69b79', '#6a4b37'],
+  ['falcon_top', 'صقر', 'Falcon', 'birds', '#9d826d', '#432c2e'],
+  ['parrot_top', 'ببغاء', 'Parrot', 'birds', '#4aca6d', '#2c7cb7'],
+  ['tiger_top', 'نمر', 'Tiger', 'wild', '#ee9741', '#292330'],
+  ['wolf_top', 'ذئب', 'Wolf', 'wild', '#8795ab', '#47526b'],
+  ['fox_top', 'ثعلب', 'Fox', 'wild', '#e57142', '#8a3327'],
+  ['panda_top', 'باندا', 'Panda', 'wild', '#dfded8', '#393841'],
+  ['cat_top', 'قط', 'Cat', 'pets', '#e8b99a', '#8e625d'],
+  ['dog_top', 'كلب', 'Dog', 'pets', '#bb8d63', '#633c2f'],
+  ['rabbit_top', 'أرنب', 'Rabbit', 'pets', '#d2c7db', '#97778b'],
+  ['moth_top', 'فراشة وردية', 'Pink Moth', 'cute', '#f695cb', '#b24992'],
+  ['pearl_top', 'لؤلؤ وردي', 'Pink Pearl', 'cute', '#f5cee3', '#ba719c'],
+  ['violet_top', 'بنفسج', 'Violet', 'cute', '#a082f8', '#59389a'],
+  ['carbon_top', 'كاربون', 'Carbon', 'street', '#636576', '#27252c'],
+  ['neon_top', 'نيون أخضر', 'Green Neon', 'street', '#67de80', '#164f53'],
+  ['flame_top', 'لهب أحمر', 'Red Flame', 'street', '#ed4943', '#59272b'],
+  ['alien_top', 'مخلوق فضائي', 'Alien', 'space', '#83e98f', '#395d8b']
+];
+for (const [id, ar, en, category, food, ink] of TOP_SKINS) {
+  SKINS.push({
+    id, name: {ar, en}, category, food, ink, rarity: category === 'space' ? 'legend' : 'rare', cost: 1100, gems: 0,
+    top: true, variants: 4,
+    draw(g, s, i) {
+      ball(g, s, food, food, ink);
+      g.fillStyle = ink;
+      for (let k = -1; k <= 1; k++) {
+        const x = s * (0.5 + k * 0.19), y = s * (0.5 + (i % 2 ? k : -k) * 0.12);
+        g.beginPath(); g.ellipse(x, y, s * 0.11, s * 0.055, i % 2 ? -0.5 : 0.5, 0, Math.PI * 2); g.fill();
+      }
+    }
+  });
+}
+const SKIN_GROUPS = {
+  snakes: ['cobra'], birds: ['swan'], wild: ['lion', 'croc', 'whale', 'dragon'], pets: ['bull'],
+  cute: ['candy', 'rainbow', 'jelly', 'donut'], street: ['electric', 'fire', 'robot', 'lava'], space: ['galaxy']
+};
+for (const [category, ids] of Object.entries(SKIN_GROUPS)) {
+  for (const skin of SKINS) if (ids.includes(skin.id)) skin.category = category;
+}
+function drawTopHead(ctx, sk, r) {
+  const tau = Math.PI * 2;
+  const shape = (x, y, rx, ry, fill) => {
+    ctx.fillStyle = fill; ctx.beginPath(); ctx.ellipse(x * r, y * r, rx * r, ry * r, 0, 0, tau); ctx.fill();
+  };
+  if (sk.category === 'pets' || sk.category === 'wild') {
+    const length = sk.id === 'rabbit_top' ? 0.65 : 0.3;
+    for (const side of [-1, 1]) shape(-0.74, side * 0.65, length, 0.26, sk.ink);
+  }
+  if (sk.category === 'snakes') shape(-0.34, 0, 0.76, sk.id === 'cobra_top' || sk.id === 'cobra' ? 1.07 : 0.77, sk.ink || '#573924');
+  shape(0.08, 0, 1.02, 0.72, sk.food);
+  if (sk.category === 'birds') {
+    ctx.fillStyle = '#eeb543'; ctx.beginPath(); ctx.moveTo(0.64 * r, -0.3 * r); ctx.lineTo(1.38 * r, 0); ctx.lineTo(0.64 * r, 0.3 * r); ctx.fill();
+  }
+  for (const side of [-1, 1]) {
+    shape(0.35, side * 0.46, 0.23, 0.14, '#fff0b4');
+    shape(0.42, side * 0.46, sk.category === 'snakes' ? 0.04 : 0.1, 0.12, '#17141f');
+    if (sk.category === 'snakes') shape(0.89, side * 0.18, 0.047, 0.05, '#241822');
+  }
+}
+
 const RARITY = { pattern: { ar: 'نقوش', en: 'Patterns', c: '#9ab0ff' }, common: { ar: 'عادي', en: 'Common', c: '#b9c2cf' }, rare: { ar: 'نادر', en: 'Rare', c: '#3aa8ff' }, epic: { ar: 'ملحمي', en: 'Epic', c: '#b05bff' }, legend: { ar: 'أسطوري', en: 'Legendary', c: '#f5c542' } };
 
 function loadImg(src) { const i = new Image(); i.decoding = 'async'; i.src = src; return i; }

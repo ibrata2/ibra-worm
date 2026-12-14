@@ -58,11 +58,12 @@ Object.assign(TXT.ar, {
   buy: 'شراء', equip: 'اختيار', equipped: '✔ مختار', upgrade: 'تطوير', maxLv: 'أعلى مستوى', notEnough: 'ما عندك كفاية!',
   lv1: '★ بداية أطول', lv2: '★★ هالة مضيئة', lv3: '★★★ شرارات + مغناطيس أقوى', bought: 'تم الشراء! 🎉', upgraded: 'تطوّر الشكل! ⭐',
   pMagnet: '🧲 مغناطيس!', pShield: '🛡️ درع!', shieldSaved: '🛡️ الدرع حماك!',
-  solo: 'لعب فردي', online: 'أونلاين 🌐', local: 'جماعي بنفس الجهاز 👥', players: 'عدد اللاعبين',
-  localHelp: 'لاعب 1: الماوس أو WASD + Space · لاعب 2: الأسهم + Enter · لاعب 3 و 4: يد تحكم',
+  solo: 'لعب فردي', online: 'لعب أونلاين 🌐',
   onlineTitle: 'اللعب أونلاين', connecting: 'جارِ الاتصال…', connFail: 'ما گدرت أتصل — تأكد من الإنترنت وجرّب مرة ثانية', retry: 'إعادة المحاولة',
-  createRoom: '➕ سوّي غرفة', joinCode: 'ادخل رمز الغرفة', join: 'دخول', openRooms: 'غرف مفتوحة', noRooms: 'ماكو غرف مفتوحة هسه — سوّي وحدة وخلي أصدقائك يدخلون برمزها',
-  room: 'الغرفة', roomFull: 'الغرفة مليانة', hostLeft: 'صاحب الغرفة طلع', waitingInit: 'جارِ الدخول للغرفة…', shareCode: 'شارك هالرمز ويه أصدقائك',
+  createRoom: '➕ سوّي غرفة', joinCode: 'ادخل رمز الغرفة', join: 'دخول',
+  room: 'الغرفة', roomFull: 'الغرفة مليانة', hostLeft: 'صاحب الغرفة طلع', waitingInit: 'جارِ الدخول للغرفة…', shareCode: 'اضغط رمز الغرفة حتى تنسخه وترسله لصديقك',
+  onlineHelp: 'سوّي غرفة وشارك رمزها، أو اكتب رمز غرفة صديقك.', invalidCode: 'اكتب رمز الغرفة من 5 خانات مثل ABCD0.', roomMissing: 'ما لكينا الغرفة. تأكد من الرمز وأن صاحبها بعده داخل.',
+  copyCode: 'نسخ الرمز', codeCopied: 'تم نسخ رمز الغرفة',
   respawnIn: 'ترجع بعد', tvLobby: 'IBRA WORM — دودة إبرا', tvJoin: 'امسح الكود بموبايلك حتى تدخل · لحد 4 لاعبين', tvStart: 'اضغط A حتى تبدأ',
   tvSkin: 'X / Y تغيير الشكل', waitingPlayers: 'بانتظار اللاعبين…', player: 'لاعب', newLv: 'نجمة جديدة',
   rarity: 'الندرة',
@@ -72,12 +73,32 @@ Object.assign(TXT.en, {
   buy: 'Buy', equip: 'Select', equipped: '✔ Selected', upgrade: 'Upgrade', maxLv: 'Max level', notEnough: 'Not enough!',
   lv1: '★ Longer start', lv2: '★★ Glowing aura', lv3: '★★★ Sparkles + stronger magnet', bought: 'Purchased! 🎉', upgraded: 'Skin upgraded! ⭐',
   pMagnet: '🧲 Magnet!', pShield: '🛡️ Shield!', shieldSaved: '🛡️ Shield saved you!',
-  solo: 'Solo', online: 'Online 🌐', local: 'Same device 👥', players: 'Players',
-  localHelp: 'P1: mouse or WASD + Space · P2: arrows + Enter · P3 & P4: gamepads',
+  solo: 'Solo', online: 'Play online 🌐',
   onlineTitle: 'Play online', connecting: 'Connecting…', connFail: 'Could not connect — check the internet and retry', retry: 'Retry',
-  createRoom: '➕ Create room', joinCode: 'Room code', join: 'Join', openRooms: 'Open rooms', noRooms: 'No open rooms now — create one and share its code',
-  room: 'Room', roomFull: 'Room is full', hostLeft: 'The host left', waitingInit: 'Joining the room…', shareCode: 'Share this code with friends',
+  createRoom: '➕ Create room', joinCode: 'Room code', join: 'Join',
+  room: 'Room', roomFull: 'Room is full', hostLeft: 'The host left', waitingInit: 'Joining the room…', shareCode: 'Tap the room code to copy it and send it to a friend.',
+  onlineHelp: 'Create a room and share its code, or enter a friend’s room code.', invalidCode: 'Enter a 5-character room code such as ABCD0.', roomMissing: 'Room not found. Check the code and make sure the host is still playing.',
+  copyCode: 'Copy code', codeCopied: 'Room code copied',
   respawnIn: 'Back in', tvLobby: 'IBRA WORM', tvJoin: 'Scan the code with your phone to join · up to 4 players', tvStart: 'Press A to start',
   tvSkin: 'X / Y change skin', waitingPlayers: 'Waiting for players…', player: 'Player', newLv: 'New star',
   rarity: 'Rarity',
+});
+
+Object.assign(TXT.ar, {
+  story: 'طور القصة', storyStage: 'المرحلة', storyFood: 'الأكل', storyBoss: 'وحوش',
+  retryStage: 'أعد المرحلة', storyGift: 'انفتح سكن', storyCleared: 'كملت المرحلة',
+  storyLocked: 'مقفلة', storyGate_maze: 'المتاهة', storyGate_lava: 'بوابة اللافا',
+  storyGate_space: 'البوابة الفضائية', storyGate_bonus: 'بوابة البونص',
+  returnRoom: 'ارجع لنفس الغرفة', returningRoom: 'دترجع لنفس الغرفة…',
+  snakes: 'أفاعي', birds: 'طيور', wild: 'حيوانات متوحشة', pets: 'حيوانات أليفة',
+  cute: 'بناتي', street: 'شبابي', space: 'فضائي'
+});
+Object.assign(TXT.en, {
+  story: 'Story mode', storyStage: 'Stage', storyFood: 'Food', storyBoss: 'Bosses',
+  retryStage: 'Retry stage', storyGift: 'Skin unlocked', storyCleared: 'Stage cleared',
+  storyLocked: 'Locked', storyGate_maze: 'Maze', storyGate_lava: 'Lava gate',
+  storyGate_space: 'Space gate', storyGate_bonus: 'Bonus gate',
+  returnRoom: 'Respawn in room', returningRoom: 'Respawning in this room…',
+  snakes: 'Snakes', birds: 'Birds', wild: 'Wild animals', pets: 'Pets',
+  cute: 'Cute', street: 'Street', space: 'Space'
 });

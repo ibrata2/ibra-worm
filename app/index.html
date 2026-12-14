@@ -125,18 +125,15 @@
   .flags button { background: #15130f; border: 2px solid rgba(212,175,55,.18); border-radius: 12px; padding: 6px; color: var(--txt); font-weight: 800; font-size: 12px; }
   .flags button.on { border-color: var(--gold); }
   .flags img { width: 60px; height: 40px; display: block; margin: 0 auto 4px; border-radius: 4px; }
-  .rooms { display: grid; gap: 8px; margin: 8px 0; max-height: 40vh; overflow: auto; }
-  .rooms button { display: flex; justify-content: space-between; align-items: center; background: #15130f; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; color: var(--txt); font-weight: 800; }
-  .rooms button b { color: var(--gold2); direction: ltr; }
   .codeRow { display: flex; gap: 8px; margin-top: 8px; }
   .codeRow input { flex: 1; min-width: 0; font: inherit; font-size: 20px; font-weight: 900; text-transform: uppercase; letter-spacing: 3px; text-align: center; padding: 8px; border-radius: 12px; border: 1px solid var(--line); background: #15130f; color: var(--gold2); user-select: text; -webkit-user-select: text; direction: ltr; }
   .msg { color: var(--mute); font-weight: 700; margin: 8px 0; min-height: 20px; }
-  #roomTag { position: absolute; top: calc(12px + var(--sat)); left: 50%; transform: translateX(-50%); background: rgba(14,12,10,.7); border: 1px solid var(--line); border-radius: 999px; padding: 4px 14px; font-weight: 900; color: var(--gold2); display: none; }
+  #roomTag { pointer-events: auto; font-family: inherit; position: absolute; top: calc(12px + var(--sat)); left: 50%; transform: translateX(-50%); background: rgba(14,12,10,.7); border: 1px solid var(--line); border-radius: 999px; padding: 4px 14px; font-weight: 900; color: var(--gold2); display: none; }
   #pw { position: absolute; top: calc(60px + var(--sat)); left: calc(10px + var(--sal)); display: flex; flex-direction: column; gap: 6px; }
   #pw div { background: rgba(14,12,10,.7); border-radius: 10px; padding: 3px 10px; font-weight: 900; font-size: 14px; }
   #toast { position: fixed; left: 50%; top: 40%; transform: translate(-50%,-50%) scale(.9); background: rgba(14,12,10,.92); border: 1px solid var(--gold); color: var(--gold2); padding: 12px 22px; border-radius: 14px; font-weight: 900; font-size: 18px; opacity: 0; pointer-events: none; transition: all .25s; z-index: 50; }
   #toast.on { opacity: 1; transform: translate(-50%,-50%) scale(1); }
-  .modeBtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .modeBtns { display: grid; gap: 8px; margin-top: 8px; }
   /* تلفزيون */
   #tvLobby { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(11,10,9,.5), rgba(11,10,9,.92)); z-index: 30; }
   #tvLobby.on { display: flex; }
@@ -178,7 +175,7 @@
   <button id="boostBtn">⚡</button>
   <div id="stick"><i></i></div>
   <div id="hint"></div>
-  <div id="roomTag"></div>
+  <button type="button" id="roomTag"></button>
   <div id="pw"></div>
 </div>
 <div id="toast"></div>
@@ -192,7 +189,7 @@
         <input id="name" maxlength="16" autocomplete="off" spellcheck="false">
         <div class="wallet"><span>🪙 <b id="mCoins">0</b></span><span>💎 <b id="mGems">0</b></span><span>🏆 <b id="mBest">0</b></span></div>
         <button class="btn big" id="btnPlay" data-t="play"></button>
-        <div class="modeBtns"><button class="btn ghost" id="btnOnline" data-t="online"></button><button class="btn ghost" id="btnLocal" data-t="local"></button></div>
+        <div class="modeBtns"><button class="btn" id="btnStory" data-t="story"></button><button class="btn ghost" id="btnOnline" data-t="online"></button></div>
       </div>
       <div>
         <label class="f"><span data-t="skins"></span> · <span id="skName"></span></label>
@@ -241,19 +238,10 @@
   <button class="btn" style="margin-top:12px;width:100%" data-close data-t="close"></button></div></div>
 
 <div class="ov" id="onOv"><div class="card"><h2 data-t="onlineTitle"></h2>
-  <div class="msg" id="onMsg"></div>
-  <div id="onBody" class="hide">
-    <button class="btn" style="width:100%" id="btnCreate" data-t="createRoom"></button>
-    <div class="codeRow"><input id="codeIn" maxlength="5" placeholder="ABCD1" autocomplete="off"><button class="btn" id="btnJoin" data-t="join"></button></div>
-    <label class="f" data-t="openRooms"></label>
-    <div class="rooms" id="roomList"></div>
-  </div>
-  <div class="menuBtns"><button class="btn ghost hide" id="btnRetry" data-t="retry"></button><button class="btn ghost" id="btnOnClose" data-t="close"></button></div></div></div>
-
-<div class="ov" id="locOv"><div class="card"><h2 data-t="local"></h2>
-  <div class="msg" data-t="localHelp"></div>
-  <div class="menuBtns"><button class="btn" data-np="2">2</button><button class="btn" data-np="3">3</button><button class="btn" data-np="4">4</button></div>
-  <button class="btn ghost" style="margin-top:12px;width:100%" data-close data-t="close"></button></div></div>
+  <div class="msg" id="onMsg" role="status"></div>
+  <button class="btn" style="width:100%" id="btnCreate" data-t="createRoom"></button>
+  <div class="codeRow"><input id="codeIn" maxlength="5" autocomplete="off" spellcheck="false"><button class="btn" id="btnJoin" data-t="join"></button></div>
+  <div class="menuBtns"><button class="btn ghost" id="btnOnClose" data-t="close"></button></div></div></div>
 
 <div id="tvLobby"><div class="card"><div class="logo"><img src="icon.png" alt=""><div><h1 data-t="tvLobby"></h1><small data-t="tvJoin"></small></div></div>
   <div class="tvPl" id="tvPl"></div>
@@ -266,6 +254,7 @@
 <script src="js/flags.js"></script>
 <script src="js/game.js"></script>
 <script src="js/net.js"></script>
+<script src="js/story.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>

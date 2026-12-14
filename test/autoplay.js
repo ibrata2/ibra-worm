@@ -25,9 +25,15 @@ const path = require('path');
   await p.evaluate(() => { const P = S.G.humans[0]; if (!P.alive) { S.G.addHuman(Object.assign({ pid: 1 }, me())); } const Q = S.G.humans[0]; Q.mass = 900; Q.shield = true; Q.magnetT = 8; Q.resetTrail(); });
   await p.waitForTimeout(1500);
   await p.screenshot({ path: out + '/play.png' });
-  await p.evaluate(() => { toMenu(); startLocal(4); });
-  await p.waitForTimeout(1500);
-  await p.screenshot({ path: out + '/local4.png' });
+  await p.evaluate(() => toMenu());
+  await p.locator('#btnOnline').click();
+  await p.locator('#btnCreate').waitFor();
+  await p.locator('#codeIn').fill('XXXXX');
+  await p.locator('#btnJoin').click();
+  await p.evaluate(() => {
+    if ($('#onMsg').textContent !== T('invalidCode')) throw new Error('Invalid room code was accepted');
+  });
+  await p.locator('#btnOnClose').click();
   await p.evaluate(() => { toMenu(); window.postMessage({ ibraPlayers: { 1: { name: 'ابراهيم', color: '#f5c542' }, 2: { name: 'علي', color: '#3ad1f0' } } }, '*'); });
   await p.waitForTimeout(800);
   await p.screenshot({ path: out + '/tvlobby.png' });
