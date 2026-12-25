@@ -68,7 +68,7 @@ class Worm {
     this.ang += clamp(steering, -turnRate * dt, turnRate * dt);
     const turnSpeed = storyPlayer || this.ai?.wallT > 0 ? clamp(1 - Math.abs(steering) / 2.2, 0.08, 1) : 1;
     this.boosting = this.boost && turnSpeed > 0.7 && (this.mass > 14 || (mirror && this !== this.g.player));
-    const spd = (this.boosting ? 540 : 255) * turnSpeed;
+    const spd = (this.boosting ? 540 : 255) * turnSpeed * (this.g.story?.speed(this) ?? this.g.arena?.speed(this) ?? 1);
     this.x += Math.cos(this.ang) * spd * dt; this.y += Math.sin(this.ang) * spd * dt;
     if (mirror) { // نصحح باتجاه موقع الخادم
       const elapsed = Math.min(dt, this.snapLead);
@@ -220,6 +220,7 @@ class Game {
 
   spawnFood(R) {
     R = R || Math.random;
+    if(this.arena){const p=this.arena.foodPoint(R);return this.addFood(p.x,p.y,p.v,p.c,false,false,true)}
     const a = R() * TAU, d = Math.sqrt(R()) * (WORLD_R - 40);
     return this.addFood(Math.cos(a) * d, Math.sin(a) * d, 0.8 + R() * 1.6, FOOD_COLS[(R() * FOOD_COLS.length) | 0], false, false, true);
   }
@@ -365,6 +366,7 @@ class Game {
         if (d < r * 0.75 + f.r * 0.5) {
           this.eatFood(f); w.mass += f.v; w.eatT = 0.28;
           if (this.story && w === this.player) this.story.eaten++;
+          if (this.arena && w === this.player) this.arena.eaten++;
           if (w.human) this.events.push({ type: 'eat', w, v: f.v });
         } else if (d < pull) {
           const k = Math.min(1, dt * (8 + 120 / (d + 10)) * (w.magnetT > 0 ? 1.6 : 1));
@@ -455,7 +457,7 @@ class Game {
   // vp = {x,y,w,h} جزء الشاشة · follow = الدودة اللي تتبعها الكاميرا · cam = {x,y,z}
   render(ctx, vp, follow, cam, o) {
     o = o || {};
-    const dark = o.theme === 'dark', low = o.quality === 'low';
+    const dark = o.theme === 'dark' || !!this.story || !!this.arena, low = o.quality === 'low';
     const W = vp.w, H = vp.h;
     if (follow && follow.alive) { cam.x += (follow.x - cam.x) * 0.25; cam.y += (follow.y - cam.y) * 0.25; }
     const fr = follow ? follow.r : 30;
@@ -478,8 +480,9 @@ class Game {
       for (let y = Math.floor(vy0 / step) * step; y <= vy1; y += step) { ctx.moveTo(vx0, y); ctx.lineTo(vx1, y); }
       ctx.stroke();
     };
-    if (z > 0.45) grid(40, dark ? 'rgba(212,175,55,.05)' : 'rgba(110,130,190,.13)', 1);
-    grid(200, dark ? 'rgba(212,175,55,.12)' : 'rgba(110,130,190,.28)', 1.4);
+    if(this.arena){drawBiome(ctx,this.arena.biome,vx0,vy0,vx1-vx0,vy1-vy0,low);this.arena.draw(ctx,this.t,inView)}
+    else if(!this.story){if (z > 0.45) grid(40, dark ? 'rgba(212,175,55,.05)' : 'rgba(110,130,190,.13)', 1);
+    grid(200, dark ? 'rgba(212,175,55,.12)' : 'rgba(110,130,190,.28)', 1.4);}
     ctx.restore();
     ctx.lineWidth = 26; ctx.strokeStyle = dark ? 'rgba(255,40,40,.35)' : 'rgba(229,40,62,.35)';
     ctx.beginPath(); ctx.arc(0, 0, WORLD_R + 8, 0, TAU); ctx.stroke();
