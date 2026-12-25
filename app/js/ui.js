@@ -4,7 +4,7 @@ const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
 
 /* ---------------- الحفظ ---------------- */
-const DEF = { name: '', skin: 'classic', pts: 0, best: 0, games: 0, coins: 0, gems: 0, owned: [], lv: {}, flag: 'iq', lang: 'ar', theme: 'paper', sound: 1, bots: 'normal', diff: 'mid', ctrl: 'stick', quality: 'high', storyLevel: 1, storyMass: 18 };
+const DEF = { name: '', skin: 'classic', pts: 0, best: 0, games: 0, coins: 0, gems: 0, owned: [], lv: {}, flag: 'iq', lang: 'ar', theme: 'paper', sound: 1, bots: 'normal', diff: 'mid', ctrl: 'stick', quality: 'high', storyLevel: 1, storyMass: 18, arenaLevel: 1 };
 let save = Object.assign({}, DEF);
 try { save = Object.assign(save, JSON.parse(localStorage.getItem('ibraworm') || '{}')); } catch (e) { }
 function persist() { try { localStorage.setItem('ibraworm', JSON.stringify(save)); } catch (e) { } }
@@ -277,7 +277,7 @@ function startStory() {
   const st = G.story, language = save.lang === 'ar' ? 0 : 1;
   $('#storyTitle').textContent = T('storyStage') + ' ' + level + ' · ' + st.chapter.title[language];
   $('#storyPlot').textContent = st.chapter.plot[language];
-  $('#storyGoal').textContent = T('storyFood') + ' ' + st.goal + (st.bonus ? '' : ' · ' + T('storyFight'));
+  $('#storyGoal').textContent = st.label(G) + (['food','boss'].includes(st.objective)&&!st.bonus?' · '+T('storyFight'):'')+' · '+zoneLabel(st.biome);
   $('#storyOv').classList.add('on');
   $('#btnStoryGo').focus();
 }
@@ -302,8 +302,22 @@ $('#btnStoryExit').onclick = () => toMenu();
 function startSolo() {
   AU.init(); AU.click(); save.name = myName(); persist();
   const G = new Game({ humans: [Object.assign({ pid: 1 }, me())], bots: BOTS[save.bots] || 22, skill: DIFF[save.diff] != null ? DIFF[save.diff] : 0.5 });
+  applySoloWorld(G, Math.max(1,Math.trunc(Number(save.arenaLevel)||1)));
   S = { kind: 'solo', G, views: [{ pid: 1, cam: camAt(G.humans[0]) }], respawnAt: {} };
   enterGame();
+}
+function applySoloWorld(G,level){
+  G.arena=new SoloWorld(level,G);
+  G.food=G.food.filter(f=>!f.nat);
+  const R=rngFrom(G.seed+level*713);
+  for(let i=0;i<G.foodTarget;i++)G.spawnFood(R);
+  G.rebuild();
+}
+function advanceSoloWorld(G){
+  const level=G.arena.level+1;
+  save.arenaLevel=level;save.coins+=25+Math.min(level,50)*2;persist();
+  applySoloWorld(G,level);
+  toast(T('biomeCleared')+' · '+G.arena.biome.name[save.lang==='ar'?0:1]);
 }
 const camAt = w => ({ x: w ? w.x : 0, y: w ? w.y : 0, z: 0 });
 function toMenu() {
@@ -375,8 +389,9 @@ function updateHUD() {
     $('#sMore').textContent = `${T('kills')}: ${P ? P.stats.kills : 0} · ${T('rank')}: ${P && P.rank ? P.rank : '-'}/${G.total || 0} · 🪙 ${P ? P.coins : 0}` + (P && P.gems ? ` · 💎 ${P.gems}` : '');
     if (G.story) {
       const st = G.story, bosses = G.worms.filter(w => w.ai && w.alive).length;
-      $('#sMore').textContent = st.chapter.title[save.lang === 'ar' ? 0 : 1] + ' · ' + (st.cleared ? T('storyGate_' + st.next) : T('storyFood') + ' ' + Math.min(st.eaten, st.goal) + '/' + st.goal + ' · ' + T('storyBoss') + ' ' + bosses);
+      $('#sMore').textContent = st.chapter.title[save.lang === 'ar' ? 0 : 1] + ' · ' + (st.cleared ? T('biomeGate') : st.label(G) + (['food','boss'].includes(st.objective)&&!st.bonus&&st.objective!=='boss'?' · '+T('storyBoss')+' '+bosses:''));
     }
+    if(G.arena)$('#sMore').textContent=G.arena.label(G)+' · 🪙 '+(P?.coins||0);
     let pw = '';
     if (P && P.alive && P.shield) pw += `<div style="color:#8fd4ff">🛡️ ${T('pShield').replace(/[🛡️!]/g, '').trim()}</div>`;
     if (P && P.alive && P.magnetT > 0) pw += `<div style="color:#ff8a95">🧲 ${Math.ceil(P.magnetT)}</div>`;
@@ -393,6 +408,7 @@ function updateHUD() {
     g.clearRect(0, 0, SZ, SZ);
     g.fillStyle = 'rgba(14,12,10,.55)'; g.beginPath(); g.arc(SZ / 2, SZ / 2, SZ / 2 - 2, 0, 6.28); g.fill();
     g.strokeStyle = 'rgba(229,40,62,.8)'; g.lineWidth = 3; g.stroke();
+    if(G.arena){g.fillStyle=G.arena.biome.accent;for(const z of G.arena.zones){g.globalAlpha=z.visited?.4:.9;g.beginPath();g.arc(SZ/2+z.x*k,SZ/2+z.y*k,z.r*k,0,TAU);g.fill()}g.globalAlpha=1;}
     if (G.story) {
       g.fillStyle = G.story.world.wall;
       for (const b of G.story.walls) g.fillRect(SZ / 2 + b.x * k, SZ / 2 + b.y * k, b.w * k, b.h * k);
@@ -555,6 +571,7 @@ function frame(now) {
       if (!S) { requestAnimationFrame(frame); return; }
       G.step(dt);
       if (G.story?.update(G)) { finishStoryStage(G); requestAnimationFrame(frame); return; }
+      if (G.arena?.update(G)) advanceSoloWorld(G);
       if (S.kind === 'host') S.net.update(dt);
       handleEvents(G);
       // رجوع اللاعبين بالجماعي/التلفزيون
