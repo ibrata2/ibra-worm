@@ -1,8 +1,8 @@
-<p align="center"><img src="build/icon.png" width="160" alt="IBRA WORM"></p>
+<p align="center"><img src="build/icon.png" width="160" alt="حية ابرا"></p>
 
-<h1 align="center">IBRA WORM — دودة إبرا 🐛</h1>
+<h1 align="center">حية ابرا 🐍</h1>
 
-<p align="center">لعبة دودة ستايل io — كُل، اكبر، وحاصر الكل! · ويندوز · أندرويد · آيفون</p>
+<p align="center">لعبة حية ستايل io — كُل، اكبر، وحاصر الكل! · ويندوز · أندرويد · آيفون</p>
 
 ---
 

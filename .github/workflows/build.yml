@@ -148,7 +148,7 @@ jobs:
         with:
           tag_name: v${{ steps.ver.outputs.v }}
           target_commitish: ${{ github.sha }}
-          name: IBRA WORM v${{ steps.ver.outputs.v }} — دودة إبرا
+          name: حية ابرا v${{ steps.ver.outputs.v }}
           make_latest: true
           files: |
             dist/*.zip

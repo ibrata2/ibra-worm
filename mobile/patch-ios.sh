@@ -4,7 +4,7 @@ set -e
 V="$1"; P=ios/App/App/Info.plist; PB=/usr/libexec/PlistBuddy
 $PB -c "Set :CFBundleShortVersionString $V" "$P" || $PB -c "Add :CFBundleShortVersionString string $V" "$P"
 $PB -c "Set :CFBundleVersion $V" "$P" || $PB -c "Add :CFBundleVersion string $V" "$P"
-$PB -c "Set :CFBundleDisplayName IBRA WORM" "$P" || $PB -c "Add :CFBundleDisplayName string IBRA WORM" "$P"
+$PB -c "Set :CFBundleDisplayName حية ابرا" "$P" || $PB -c "Add :CFBundleDisplayName string حية ابرا" "$P"
 for K in UISupportedInterfaceOrientations "UISupportedInterfaceOrientations~ipad"; do
   $PB -c "Delete :$K" "$P" || true
   $PB -c "Add :$K array" "$P"
