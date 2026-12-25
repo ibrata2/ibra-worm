@@ -19,7 +19,13 @@ const STORY_CHAPTERS = [
   { world: 'space', title: ['حزام النيازك', 'Meteor Belt'], plot: ['الإشارة جابتك لحزام النيازك. شق طريقك بين الصخور وواجه أول مخلوق فضائي.', 'The signal leads into a meteor belt. Pick a route through the rocks and face the first alien creature.'], walls: [[-750,-900,240,240],[-360,260,290,300],[-40,-400,300,230],[480,410,260,250],[780,-790,255,360]], exit: [1130,1020] },
   { world: 'space', title: ['مختبر الإشارة', 'Signal Lab'], plot: ['تتبّعت الإشارة للمختبر. الوحوش تحرس الممرات بين الحجرات. افتح الطريق إلى مركزها.', 'You traced the signal to the lab. Creatures guard the hallways between its chambers. Clear the path to the core.'], walls: [[-780,-850,1400,65],[-780,785,1400,65],[-780,-850,65,540],[-780,310,65,540],[-245,-420,65,840],[405,-420,65,840]], exit: [1130,-930] },
   { world: 'space', title: ['قلب المركبة', 'Ship Core'], plot: ['وصلت للقلب. اهزم قائد الوحوش حتى تفتح بوابة الرجعة.', 'You reached the core. Defeat the alien commander to open the way home.'], walls: [[-810,-1050,680,68],[130,-1050,680,68],[-810,980,680,68],[130,980,680,68],[-410,-410,820,70],[-410,340,820,70]], start: [0,1190], exit: [0,-1190] },
-  { world: 'bonus', title: ['بوابة العودة', 'Homeward Gate'], plot: ['انفتح درب الرجعة. اجمع المكافآت وادخل البوابة حتى تبدأ رحلة أصعب بطرق جديدة.', 'The road home is open. Collect the rewards and step through to begin a harder run with new routes.'], walls: [[-630,-100,440,64],[190,35,440,64]], exit: [1110,0] }
+  { world: 'bonus', title: ['بوابة العودة', 'Homeward Gate'], plot: ['انفتح درب الرجعة. اجمع المكافآت وادخل البوابة حتى تبدأ رحلة أصعب بطرق جديدة.', 'The road home is open. Collect the rewards and step through to begin a harder run with new routes.'], walls: [[-630,-100,440,64],[190,35,440,64]], exit: [1110,0] },
+  { world: 'maze', title: ['سراب الصحراء', 'Desert mirage'], plot: ['اتبع المنارات بين الكثبان حتى تصل إلى الواحة.', 'Follow the beacons among the dunes to the oasis.'], walls: [[-900,-850,420,160],[-350,-300,700,140],[520,420,450,160],[-980,680,360,170]], start: [-1160,-950], exit: [1120,1000] },
+  { world: 'bonus', title: ['مهرجان الحلوى', 'Candy carnival'], plot: ['استغل مهرجان الحلوى واجمع أكبر كمية قبل البوابة.', 'Feast at the candy carnival before the gate.'], walls: [[-800,-520,160,600],[640,-80,160,600],[-260,-160,520,100]], exit: [1120,800] },
+  { world: 'maze', title: ['مدينة العاصفة', 'Storm city'], plot: ['فتّش أحياء المدينة واصمد أمام الحراس حتى تهدأ العاصفة.', 'Explore the city and survive the guards until the storm passes.'], walls: [[-900,-900,400,320],[500,-900,400,320],[-900,580,400,320],[500,580,400,320],[-270,-220,540,440]], start: [-1150,0], exit: [1150,0] },
+  { world: 'space', title: ['كهف البلورات', 'Crystal cavern'], plot: ['اجتز المنارات المضيئة واخرج من الكهف.', 'Reach the glowing beacons and escape the cavern.'], walls: [[-830,-1110,130,820],[-830,300,130,810],[-160,-450,320,900],[700,-1110,130,820],[700,300,130,810]], start: [-1190,-950], exit: [1190,970] },
+  { world: 'maze', title: ['أعماق المحيط', 'Ocean depths'], plot: ['اجمع الطعام بين الشعاب وواجه حارس الأعماق.', 'Feed among the reefs and face the guardian of the depths.'], walls: [[-650,-750,280,380],[370,-750,280,380],[-650,370,280,380],[370,370,280,380]], exit: [1150,0] },
+  { world: 'space', title: ['مجرة اللانهاية', 'Infinite galaxy'], plot: ['المواجهة الأخيرة تفتح رحلة جديدة أصعب. اجتز الحراس واعبر البوابة.', 'The final confrontation opens a tougher journey. Defeat the guardians and cross the gate.'], walls: [[-770,-740,1540,80],[-770,660,1540,80],[-770,-500,100,320],[670,180,100,320],[-200,-200,400,400]], start: [-1140,0], exit: [1140,0] }
 ];
 function storyPoint(x, y, turns) {
   for (let i = 0; i < turns; i++) [x, y] = [-y, x];
@@ -34,9 +40,13 @@ class StoryStage {
     this.chapter = STORY_CHAPTERS[index];
     this.kind = this.chapter.world;
     this.next = STORY_CHAPTERS[level % STORY_CHAPTERS.length].world;
-    this.world = STORY_WORLDS[this.kind];
+    this.biome = BIOMES[index];
+    this.world = {...STORY_WORLDS[this.kind], floor:this.biome.floor, wall:this.biome.wall, gate:this.biome.accent};
+    this.nextBiome = BIOMES[level % STORY_CHAPTERS.length];
+    this.objective = ['food','beacons','boss','food','beacons','boss','time','food','beacons','time','boss','food','beacons','food','time','beacons','food','boss'][index];
     this.bonus = this.kind === 'bonus';
-    this.goal = (this.bonus ? 10 : 14) + Math.min(level, 16);
+    this.goal = (this.bonus ? 14 : 18) + Math.min(level, 24);
+    this.timeGoal = 22 + Math.min(level,25); this.beacons = []; this.zones=[]; this.started=game.t;
     this.bonusSkin = this.world.skins[Math.floor(level / 3) % this.world.skins.length];
     this.eaten = 0;
     this.rewards = new Set();
@@ -53,8 +63,13 @@ class StoryStage {
     p.x = spawn.x; p.y = spawn.y;
     p.ang = p.want = Math.atan2(-p.y, -p.x);
     p.mass = mass; p.resetTrail();
+    for(let i=0;i<4;i++){
+      let pos=this.freePoint(random,spawn);
+      for(let retry=0;retry<60 && (this.beacons.some(b=>Math.hypot(b.x-pos.x,b.y-pos.y)<350)||Math.hypot(pos.x-this.portal.x,pos.y-this.portal.y)<220);retry++) pos=this.freePoint(random,spawn);
+      this.beacons.push({...pos,visited:false});this.zones.push({...pos,r:115});
+    }
     const candidates = SKINS.filter(s => s.category && s.cost > 0);
-    for (let i = 0, count = this.bonus ? 0 : 1 + Math.min(4, Math.floor(level / 3)); i < count; i++) {
+    for (let i = 0, count = this.bonus ? 0 : (this.objective==='boss'?2:1) + Math.min(3, Math.floor(level / 5)); i < count; i++) {
       const themed = this.world.skins[(level + i) % this.world.skins.length];
       const skin = i === 0 ? themed : candidates[(level + i) % candidates.length].id;
       const pos = this.freePoint(random, spawn);
@@ -66,7 +81,7 @@ class StoryStage {
     }
     for (let i = 0; i < 380; i++) {
       const pos = this.freePoint(random);
-      game.addFood(pos.x, pos.y, this.bonus ? 4 : 2 + random() * 3, FOOD_COLS[i % FOOD_COLS.length], this.bonus);
+      game.addFood(pos.x, pos.y, this.bonus ? 4 : 2 + random() * 3, i%4===0?this.biome.accent:FOOD_COLS[i % FOOD_COLS.length], this.bonus);
     }
     for (const type of ['shield', 'magnet', 'gem', 'gem']) {
       const pos = this.freePoint(random);
@@ -81,13 +96,21 @@ class StoryStage {
   }
 
   freePoint(random, avoid) {
-    let point;
-    do {
-      point = { x: (random() * 2 - 1) * 1310, y: (random() * 2 - 1) * 1310 };
-    } while (this.blocked(point.x, point.y, 100) || (avoid && Math.hypot(point.x - avoid.x, point.y - avoid.y) < 720));
-    return point;
+    const valid=p=>!this.blocked(p.x,p.y,100)&&(!avoid||Math.hypot(p.x-avoid.x,p.y-avoid.y)>=720);
+    for(let i=0;i<1200;i++){const p={x:(random()*2-1)*1310,y:(random()*2-1)*1310};if(valid(p))return p}
+    for(let y=-1250;y<=1250;y+=100)for(let x=-1250;x<=1250;x+=100)if(valid({x,y}))return {x,y};
+    throw new Error('No safe stage position');
   }
 
+  speed(w){return zoneSpeed(this.zones,this.biome,w)}
+  progress(game){
+    if(this.objective==='beacons')return this.beacons.filter(b=>b.visited).length;
+    if(this.objective==='time')return Math.floor(game.t-this.started);
+    if(this.objective==='boss')return game.worms.filter(w=>w.ai&&w.alive).length;
+    return this.eaten;
+  }
+  target(){return this.objective==='beacons'?this.beacons.length:this.objective==='time'?this.timeGoal:this.objective==='boss'?0:this.goal}
+  label(game){const type=this.objective,p=this.progress(game);return T('biome_'+(type==='boss'?'boss':type))+' '+(type==='boss'?p:Math.min(p,this.target())+'/'+this.target())}
   clearRun(x, y, angle, radius) {
     for (const distance of [25, 55, 95, 155]) {
       if (this.blocked(x + Math.cos(angle) * distance, y + Math.sin(angle) * distance, radius)) return false;
@@ -119,38 +142,30 @@ class StoryStage {
       if (w.ai) { w.ai.wallT = 0; this.steerBoss(w, 0); }
     }
     const p = game.player;
+    if(p.alive)for(const b of this.beacons)if(!b.visited&&Math.hypot(p.x-b.x,p.y-b.y)<85){b.visited=true;game.float(b.x,b.y,'✓',this.biome.accent,28,p)}
     if (p.alive && this.bonus && this.eaten >= this.goal && !this.rewards.has(this.bonusSkin)) {
       this.rewards.add(this.bonusSkin);
       p.skin = this.bonusSkin;
       p.spr = skinSprites(p.skin);
       p.lvl = Math.min(3, p.lvl + 1);
     }
-    this.cleared = this.eaten >= this.goal && !game.worms.some(w => w.ai && w.alive);
+    const passed=this.objective==='boss'?this.progress(game)===0:this.progress(game)>=this.target();
+    this.cleared = passed && (!['food','boss'].includes(this.objective)||!game.worms.some(w => w.ai && w.alive));
     return p.alive && this.cleared && Math.hypot(p.x - this.portal.x, p.y - this.portal.y) < 70;
   }
 
   draw(ctx, time) {
-    ctx.fillStyle = this.world.floor;
-    ctx.fillRect(-STORY_EDGE, -STORY_EDGE, STORY_EDGE * 2, STORY_EDGE * 2);
-    ctx.strokeStyle = '#ffffff10';
-    ctx.lineWidth = 2; ctx.beginPath();
-    for (let p = -1320; p <= 1320; p += 120) {
-      ctx.moveTo(p, -STORY_EDGE); ctx.lineTo(p, STORY_EDGE);
-      ctx.moveTo(-STORY_EDGE, p); ctx.lineTo(STORY_EDGE, p);
-    }
-    ctx.stroke();
-    ctx.strokeStyle = this.world.wall;
-    ctx.lineWidth = 12;
-    ctx.strokeRect(-STORY_EDGE, -STORY_EDGE, STORY_EDGE * 2, STORY_EDGE * 2);
-    ctx.fillStyle = this.world.wall;
-    for (const b of this.walls) ctx.fillRect(b.x, b.y, b.w, b.h);
+    drawBiome(ctx,this.biome,-STORY_EDGE,-STORY_EDGE,STORY_EDGE*2,STORY_EDGE*2);
+    ctx.strokeStyle=this.biome.accent;ctx.lineWidth=8;ctx.strokeRect(-STORY_EDGE,-STORY_EDGE,STORY_EDGE*2,STORY_EDGE*2);
+    for(const b of this.walls)drawWorldWall(ctx,this.biome,b);
+    for(let i=0;i<this.zones.length;i++)drawZone(ctx,this.zones[i],this.biome,time,this.objective==='beacons'?(this.beacons[i].visited?'✓':'★'):zoneLabel(this.biome));
     const { x, y } = this.portal;
-    ctx.strokeStyle = this.cleared ? STORY_WORLDS[this.next].gate : '#84909b';
+    ctx.strokeStyle = this.cleared ? this.nextBiome.accent : '#84909b';
     ctx.fillStyle = '#090b14';
     ctx.lineWidth = 9;
     ctx.beginPath(); ctx.arc(x, y, 62 + Math.sin(time * 4) * 4, 0, TAU); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#fff';
     ctx.font = 'bold 24px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(this.cleared ? T('storyGate_' + this.next) : T('storyLocked'), x, y + 8);
+    ctx.fillText(this.cleared ? T('biomeGate') : T('storyLocked'), x, y + 8);
   }
 }
