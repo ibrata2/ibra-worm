@@ -414,6 +414,7 @@ function updateHUD() {
       for (const b of G.story.walls) g.fillRect(SZ / 2 + b.x * k, SZ / 2 + b.y * k, b.w * k, b.h * k);
       const p = G.story.portal; g.fillStyle = G.story.cleared ? '#7aff91' : '#aaa';
       g.fillRect(SZ / 2 + p.x * k - 3, SZ / 2 + p.y * k - 3, 6, 6);
+      if(G.story.objective==='beacons')for(const b of G.story.beacons){g.fillStyle=b.visited?'#7aff9188':'#ffe184';g.beginPath();g.arc(SZ/2+b.x*k,SZ/2+b.y*k,5,0,TAU);g.fill()}
     }
     for (const w of G.worms) {
       if (!w.alive || w === P || (w.mass < 300 && !w.human)) continue;
