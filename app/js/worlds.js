@@ -2,7 +2,7 @@
 'use strict';
 // Original illustrated biomes. Drawn into a repeatable texture once, not every frame.
 const BIOMES = [
- [' jungle','غابة العمالقة','Giant jungle','#173b30','#2c6946','#baf571','leaves','boost'],
+ ['jungle','غابة العمالقة','Giant jungle','#173b30','#2c6946','#baf571','leaves','boost'],
  ['reef','الشعاب المرجانية','Coral reef','#09364c','#187a90','#74f4e8','coral','slow'],
  ['ruins','مدينة الأطلال','Ancient ruins','#4a3930','#8a6d53','#ffdc83','stone','boost'],
  ['vault','خزنة الذهب','Golden vault','#342714','#91672d','#ffe184','coins','rich'],
@@ -92,7 +92,20 @@ class SoloWorld {
   this.type=['food','coins','time','beacons','growth','kills'][(level-1)%6];
   this.goal={food:30,coins:8,time:45,beacons:3,growth:75,kills:2}[this.type]+Math.min(10,Math.floor((level-1)/BIOMES.length))*(this.type==='time'?5:this.type==='food'?4:0);
   this.t0=game.t;this.eaten=0;this.startCoins=game.player?.coins||0;this.startKills=game.player?.kills||0;this.baseMass=game.player?.mass||10;this.peak=0;
-  const R=rngFrom(721+level*77);this.zones=Array.from({length:5},(_,i)=>{const a=i*TAU/5+R()*.45,d=1000+R()*1950;return {x:Math.cos(a)*d,y:Math.sin(a)*d,r:300+R()*180,visited:false}});
+  const R=rngFrom(721+level*77);
+  // Six spatial layouts: river, islands, crossroad, spiral, ring and two banks.
+  // Different world scales are non-lethal, so the existing solo controls remain intact.
+  this.layout=(level-1)%6;
+  const pts=[
+   [[-2700,-1300],[-1350,-500],[0,-800],[1350,500],[2700,1300]],
+   [[-2200,-2100],[1800,-2200],[-1900,2100],[2100,2000],[0,0]],
+   [[-3000,0],[-1500,0],[0,0],[1500,0],[3000,0],[0,-2000],[0,2000]],
+   [[0,0],[650,0],[850,1050],[-850,1450],[-1850,-550],[1400,-2100]],
+   Array.from({length:7},(_,i)=>[Math.cos(i*TAU/7)*2550,Math.sin(i*TAU/7)*2550]),
+   [[-1900,-2100],[-1900,0],[-1900,2100],[1900,-2100],[1900,0],[1900,2100]]
+  ][this.layout];
+  const rot=R()*TAU,cs=Math.cos(rot),sn=Math.sin(rot);
+  this.zones=pts.map(([x,y])=>({x:x*cs-y*sn,y:x*sn+y*cs,r:250+R()*200,visited:false}));
   this.visited=0;
  }
  speed(w){return zoneSpeed(this.zones,this.biome,w)}
@@ -103,5 +116,10 @@ class SoloWorld {
  progress(game){const p=game.player;if(!p)return 0;return {food:this.eaten,coins:p.coins-this.startCoins,time:Math.floor(game.t-this.t0),beacons:this.visited,growth:Math.floor(this.peak),kills:p.kills-this.startKills}[this.type]}
  update(game){const p=game.player;if(!p?.alive)return false;this.peak=Math.max(this.peak,p.mass-this.baseMass);for(const z of this.zones){if(!z.visited&&Math.hypot(p.x-z.x,p.y-z.y)<z.r*.75){z.visited=true;this.visited++;}}return this.progress(game)>=this.goal}
  label(game){return this.biome.name[save.lang==='ar'?0:1]+' · '+T('biomeLevel')+' '+this.level+' · '+T('biome_'+this.type)+' '+Math.min(this.goal,this.progress(game))+'/'+this.goal}
- draw(ctx,t,inView){for(const z of this.zones)if(inView(z.x,z.y,z.r))drawZone(ctx,z,this.biome,t,this.type==='beacons'?(z.visited?'✓':'★'):zoneLabel(this.biome))}
+ draw(ctx,t,inView){
+  ctx.save();ctx.lineWidth=90;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=this.biome.accent+'13';
+  ctx.beginPath();this.zones.forEach((z,i)=>i?ctx.lineTo(z.x,z.y):ctx.moveTo(z.x,z.y));if(this.layout===4)ctx.closePath();ctx.stroke();
+  ctx.lineWidth=4;ctx.strokeStyle=this.biome.accent+'55';ctx.setLineDash([34,28]);ctx.stroke();ctx.restore();
+  for(const z of this.zones)if(inView(z.x,z.y,z.r))drawZone(ctx,z,this.biome,t,this.type==='beacons'?(z.visited?'✓':'★'):zoneLabel(this.biome))
+ }
 }
