@@ -105,3 +105,6 @@ Object.assign(TXT.en, {
 
 Object.assign(TXT.ar, { storyGo: 'ابدأ المرحلة', storyFight: 'اهزم الحراس وافتح البوابة' });
 Object.assign(TXT.en, { storyGo: 'Start stage', storyFight: 'Defeat the guardians and open the gate' });
+
+Object.assign(TXT.ar,{biomeSlow:'تيار بطيء',biomeBoost:'منطقة سرعة',biomeRich:'غذاء غني',biomeLevel:'عالم',biome_food:'اجمع الأكل',biome_coins:'اجمع العملات',biome_time:'اصمد (ث)',biome_beacons:'زر المنارات',biome_growth:'زيادة الكتلة',biome_kills:'اهزم المنافسين',biome_boss:'الحراس الباقون',biomeGate:'البوابة مفتوحة',biomeCleared:'عالم جديد!'});
+Object.assign(TXT.en,{biomeSlow:'Slow current',biomeBoost:'Speed zone',biomeRich:'Rich food',biomeLevel:'World',biome_food:'Collect food',biome_coins:'Collect coins',biome_time:'Survive (s)',biome_beacons:'Visit beacons',biome_growth:'Mass gained',biome_kills:'Defeat rivals',biome_boss:'Guardians left',biomeGate:'Gate open',biomeCleared:'New world!'});
