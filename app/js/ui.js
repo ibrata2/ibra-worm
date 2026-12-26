@@ -4,7 +4,7 @@ const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
 
 /* ---------------- الحفظ ---------------- */
-const DEF = { name: '', skin: 'classic', pts: 0, best: 0, games: 0, coins: 0, gems: 0, owned: [], lv: {}, flag: 'iq', lang: 'ar', theme: 'paper', sound: 1, bots: 'normal', diff: 'mid', ctrl: 'stick', quality: 'high', storyLevel: 1, storyMass: 18, arenaLevel: 1 };
+const DEF = { name: '', skin: 'classic', pts: 0, best: 0, games: 0, coins: 0, gems: 0, owned: [], lv: {}, flag: 'iq', lang: 'ar', theme: 'paper', sound: 1, bots: 'normal', diff: 'mid', ctrl: 'stick', quality: 'high', storyLevel: 1, storyMass: 18, arenaLevel: 1, arcadeBest: 0 };
 let save = Object.assign({}, DEF);
 try { save = Object.assign(save, JSON.parse(localStorage.getItem('ibraworm') || '{}')); } catch (e) { }
 function persist() { try { localStorage.setItem('ibraworm', JSON.stringify(save)); } catch (e) { } }
@@ -261,9 +261,9 @@ const myName = () => ($('#name').value || '').trim().slice(0, 16) || (save.lang 
 function me() { return { name: myName(), skin: save.skin, flag: save.flag, lvl: lvOf(save.skin) }; }
 
 function enterGame() {
-  paused = false; input.ang = null; input.boost = false;
+  paused = false; input.ang = null; input.boost = false; input.turnQueue=[];
   $('#btnAgain').textContent = T(S.net ? 'returnRoom' : S.kind === 'story' ? 'retryStage' : 'again');
-  $('#menu').classList.add('hide'); $('#hud').classList.remove('hide'); $('#tvLobby').classList.remove('on');
+  $('#menu').classList.add('hide'); $('#hud').classList.remove('hide');$('#btnRestartLocal').classList.toggle('hide',!['solo','story'].includes(S.kind));$('#touchDpad').classList.toggle('hide',!['solo','story'].includes(S.kind)); $('#tvLobby').classList.remove('on');
   $$('.ov').forEach(o => o.classList.remove('on'));
   const multi = S.views.length > 1;
   $('#stats').classList.toggle('hide', multi); $('#mini').classList.toggle('hide', multi);
@@ -282,9 +282,9 @@ function startStory() {
   enterGame();
   paused = true;
   const st = G.story, language = save.lang === 'ar' ? 0 : 1;
-  $('#storyTitle').textContent = T('storyStage') + ' ' + level + ' · ' + st.chapter.title[language];
+  $('#storyTitle').textContent = T('storyStage') + ' ' + level + ' · ' + st.chapter.title[language] + (st.bossEvent?' · ★ '+T('eventBoss'):'');
   $('#storyPlot').textContent = st.chapter.plot[language];
-  $('#storyGoal').textContent = st.label(G) + (['food','boss'].includes(st.objective)&&!st.bonus?' · '+T('storyFight'):'')+' · '+zoneLabel(st.biome);
+  $('#storyGoal').textContent = st.label(G)+' · '+zoneLabel(st.biome)+(st.darkness?' · '+T('darkness'):'')+(st.bossEvent?' · '+T('eventBoss'):'');
   $('#storyOv').classList.add('on');
   $('#btnStoryGo').focus();
 }
@@ -309,13 +309,14 @@ $('#btnStoryExit').onclick = () => toMenu();
 function startSolo() {
   AU.init(); AU.click(); save.name = myName(); persist();
   const G = new Game({ humans: [Object.assign({ pid: 1 }, me())], bots: BOTS[save.bots] || 22, skill: DIFF[save.diff] != null ? DIFF[save.diff] : 0.5 });
+  G.arcadeEaten=0;G.arcadeScore=0;
   applySoloWorld(G, Math.max(1,Math.trunc(Number(save.arenaLevel)||1)));
   S = { kind: 'solo', G, views: [{ pid: 1, cam: camAt(G.humans[0]) }], respawnAt: {} };
   enterGame();
 }
 function applySoloWorld(G,level){
   G.arena=new SoloWorld(level,G);
-  G.food=G.food.filter(f=>!f.nat);
+  G.food=G.food.filter(f=>!f.nat);G.rebuild();
   const R=rngFrom(G.seed+level*713);
   for(let i=0;i<G.foodTarget;i++)G.spawnFood(R);
   G.rebuild();
@@ -344,7 +345,11 @@ function togglePause(force) {
 $('#btnPlay').onclick = startSolo;
 $('#btnAgain').onclick = () => playAgain();
 $('#btnMenu').onclick = toMenu; $('#btnQuit').onclick = toMenu;
-$('#btnResume').onclick = () => togglePause(false); $('#btnPause').onclick = () => { if (S && (S.kind === 'host' || S.kind === 'client')) toMenu(); else togglePause(true); };
+$('#btnResume').onclick = () => togglePause(false);
+$('#btnRestartLocal').onclick=()=>{if(S?.kind==='solo'||S?.kind==='story')playAgain()};
+const updateMute=()=>{$('#btnMute').textContent=save.sound?'🔊':'🔇';$('#btnMute').setAttribute('aria-label',save.sound?T('sound')+' '+T('off'):T('sound')+' '+T('on'))};
+$('#btnMute').onclick=()=>{save.sound=save.sound?0:1;persist();if(!save.sound)AU.boost(false);updateMute()};
+updateMute(); $('#btnPause').onclick = () => { if (S && (S.kind === 'host' || S.kind === 'client')) toMenu(); else togglePause(true); };
 $('#btnFs').onclick = toggleFs;
 $('#name').value = save.name || '';
 $('#name').addEventListener('keydown', e => { if (e.key === 'Enter') startSolo(); e.stopPropagation(); });
@@ -396,9 +401,11 @@ function updateHUD() {
     $('#sMore').textContent = `${T('kills')}: ${P ? P.stats.kills : 0} · ${T('rank')}: ${P && P.rank ? P.rank : '-'}/${G.total || 0} · 🪙 ${P ? P.coins : 0}` + (P && P.gems ? ` · 💎 ${P.gems}` : '');
     if (G.story) {
       const st = G.story, bosses = G.worms.filter(w => w.ai && w.alive).length;
-      $('#sMore').textContent = st.chapter.title[save.lang === 'ar' ? 0 : 1] + ' · ' + (st.cleared ? T('biomeGate') : st.label(G) + (['food','boss'].includes(st.objective)&&!st.bonus&&st.objective!=='boss'?' · '+T('storyBoss')+' '+bosses:''));
+      $('#sMore').textContent = st.chapter.title[save.lang === 'ar' ? 0 : 1] + ' · ' + (st.cleared ? T('biomeGate') : st.label(G));
     }
     if(G.arena)$('#sMore').textContent=G.arena.label(G)+' · 🪙 '+(P?.coins||0);
+    $('#sScore').textContent=G.arena?T('arcadeScore')+' '+(G.arcadeScore||0)+' · '+T('best')+' '+(save.arcadeBest||0)+' · '+T('speedRank')+' '+(1+Math.floor((G.arcadeEaten||0)/10)):G.story?T('arcadeScore')+' '+(P?.stageScore||0)+(G.story.bossEvent?' · ★':''):'';
+    $('#sScore').classList.toggle('hide',!G.arena&&!G.story);
     let pw = '';
     if (P && P.alive && P.shield) pw += `<div style="color:#8fd4ff">🛡️ ${T('pShield').replace(/[🛡️!]/g, '').trim()}</div>`;
     if (P && P.alive && P.magnetT > 0) pw += `<div style="color:#ff8a95">🧲 ${Math.ceil(P.magnetT)}</div>`;
@@ -421,6 +428,8 @@ function updateHUD() {
       for (const b of G.story.walls) g.fillRect(SZ / 2 + b.x * k, SZ / 2 + b.y * k, b.w * k, b.h * k);
       const p = G.story.portal; g.fillStyle = G.story.cleared ? '#7aff91' : '#aaa';
       g.fillRect(SZ / 2 + p.x * k - 3, SZ / 2 + p.y * k - 3, 6, 6);
+      if(G.story.pairs)for(const z of G.story.pairs){g.fillStyle='#b694ff';g.beginPath();g.arc(SZ/2+z.x*k,SZ/2+z.y*k,4,0,TAU);g.fill()}
+      if(G.story.specials)for(const it of G.story.specials){g.fillStyle=it.type==='gold'?'#ffe184':it.type==='switch'?'#74e4ff':'#65efaa';g.beginPath();g.arc(SZ/2+it.x*k,SZ/2+it.y*k,4,0,TAU);g.fill()}
       if(G.story.objective==='beacons')for(const b of G.story.beacons){g.fillStyle=b.visited?'#7aff9188':'#ffe184';g.beginPath();g.arc(SZ/2+b.x*k,SZ/2+b.y*k,5,0,TAU);g.fill()}
     }
     for (const w of G.worms) {
@@ -472,6 +481,14 @@ addEventListener('keydown', e => {
   if (e.code === 'Enter' && !S && !$$('.ov.on').length && document.activeElement !== $('#name')) startSolo();
   if (e.code === 'Enter' && S && $('#deadOv').classList.contains('on')) playAgain();
 });
+const queuedAngles={ArrowUp:-Math.PI/2,KeyW:-Math.PI/2,ArrowDown:Math.PI/2,KeyS:Math.PI/2,ArrowLeft:Math.PI,KeyA:Math.PI,ArrowRight:0,KeyD:0};
+function queueTurn(angle){
+ if(!S||paused||!['story','solo'].includes(S.kind))return;
+ const q=input.turnQueue||(input.turnQueue=[]);if(q.length<2&&(q.length===0||q[q.length-1]!==angle))q.push(angle);
+ input.mouse=false;input.ang=angle;
+}
+addEventListener('keydown',e=>{if(!e.repeat&&Object.hasOwn(queuedAngles,e.code))queueTurn(queuedAngles[e.code])});
+document.querySelectorAll('#touchDpad button').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();AU.init();queueTurn(Number(b.dataset.angle))}));
 addEventListener('keyup', e => { input.keys[e.code] = false; if (e.code === 'Space') input.boost = false; if (arcade.on) arcadeKey(1, e.code, false); });
 
 const stick = $('#stick'), stickDot = stick.querySelector('i');
@@ -558,7 +575,12 @@ function readControls() {
     const w = S.kind === 'client' ? G.player : G.humans.find(h => h.pid === v.pid);
     if (!w || !w.alive) continue;
     const c = controlsFor(v.pid, np);
-    if (c.ang != null) w.want = c.ang;
+    const queued=S.kind==='story'||S.kind==='solo';
+    if(queued&&!input.mouse){
+      const q=input.turnQueue||[];
+      if(q.length&&(!(w.turnUntil>G.t)||Math.abs(angDiff(w.want,w.ang))<.25)){w.want=q.shift();w.turnUntil=G.t+.22;}
+      else if(!q.length&&!(w.turnUntil>G.t)&&c.ang!=null)w.want=c.ang;
+    }else{if(input.mouse&&queued)input.turnQueue=[];if(c.ang!=null)w.want=c.ang;}
     w.boost = c.boost;
     if (S.kind === 'client') { S.myAng = w.want; S.myBoost = c.boost; }
   }
@@ -579,6 +601,7 @@ function frame(now) {
       if (!S) { requestAnimationFrame(frame); return; }
       G.step(dt);
       if (G.story?.update(G)) { finishStoryStage(G); requestAnimationFrame(frame); return; }
+      if(G.arena&&(G.arcadeScore||0)>(save.arcadeBest||0)){save.arcadeBest=G.arcadeScore;persist()}
       if (G.arena?.update(G)) advanceSoloWorld(G);
       if (S.kind === 'host') S.net.update(dt);
       handleEvents(G);
