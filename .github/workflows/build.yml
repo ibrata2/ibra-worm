@@ -4,7 +4,7 @@ name: Build & Release (Windows · Android · iPhone)
 # وينشرهم بالإصدارات حسب رقم النسخة بـ package.json
 on:
   push:
-    branches: [main, 'review/worlds-expansion']
+    branches: [main, 'review/worlds-expansion', 'review/endless-adventure']
   workflow_dispatch:
 
 permissions:
