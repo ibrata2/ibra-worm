@@ -11,7 +11,17 @@ const fs=require('node:fs');
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('file://'+path.resolve('app/index.html'));await page.locator('#btnStory').waitFor();
  await page.locator('#name').fill('IBRA');
+ // Exercise upgrade from a realistic 1.2.3 persisted profile, including a later journey.
+ await page.evaluate(()=>{localStorage.setItem('ibraworm',JSON.stringify({migrated:2,name:'Upgrade',skin:'dragon',owned:['classic','dragon'],lv:{dragon:2},coins:12345,gems:39,best:9876,games:12,storyLevel:14,storyMass:147,lang:'ar',sound:0}));});
+ await page.reload();await page.locator('#btnStory').waitFor();
+ const restored=await page.evaluate(()=>({level:save.storyLevel,mass:save.storyMass,skin:save.skin,coins:save.coins,gems:save.gems,star:save.lv.dragon,oldBest:save.best,arena:save.arenaLevel}));
+ assert.deepEqual(restored,{level:20,mass:147,skin:'dragon',coins:12345,gems:39,star:2,oldBest:9876,arena:1});
+ await page.reload();await page.locator('#btnStory').waitFor();assert.equal(await page.evaluate(()=>save.storyLevel),20,'Migration repeated');
+ await page.locator('#btnStory').click();assert.equal(await page.evaluate(()=>S.G.story.chapter.title[1]),'Flooded Passages');
+ await page.locator('#btnStoryExit').click();
+ await page.evaluate(()=>{save.storyLevel=1;save.storyMass=18;persist()});
  await page.locator('#btnStory').click();await page.locator('#btnStoryGo').click();
+ console.log('PASS: persisted 1.2.3 upgrade retained skin, coins, gems, rank, mass and chapter');
  const before=await page.evaluate(()=>({x:S.G.player.x,y:S.G.player.y}));
  await page.keyboard.down('ArrowRight');await page.waitForTimeout(350);await page.keyboard.up('ArrowRight');
  const after=await page.evaluate(()=>({x:S.G.player.x,y:S.G.player.y}));
@@ -43,6 +53,26 @@ const fs=require('node:fs');
    rows.push([lv,st.biome.id,st.objective]);
   }return rows;
  });
+ const bossTest=await page.evaluate(()=>{
+  const g=new Game({mode:'story',humans:[{pid:1,...me()}],bots:0,foodTarget:0});
+  const st=g.story=new StoryStage(g,1,18),w=g.worms.find(w=>w.ai);
+  w.x=-965;w.y=100;w.ang=0;w.want=0;w.resetTrail();g.rebuild();
+  const x=w.x,y=w.y;let bad=0;
+  for(let i=0;i<300;i++){g.t+=1/60;w.update(1/60);st.update(g);if(st.blocked(w.x,w.y,w.r*.65))bad++;if(i%20===0)g.rebuild()}
+  return {distance:Math.hypot(w.x-x,w.y-y),bad,alive:w.alive}
+ });
+ assert(bossTest.alive&&bossTest.distance>100&&bossTest.bad===0,JSON.stringify(bossTest));
+ console.log('PASS: a boss turns away from a story wall',JSON.stringify(bossTest));
+ const naturalSolo=await page.evaluate(()=>{
+  const g=new Game({mode:'local',humans:[{pid:1,...me()}],bots:0,foodTarget:700,seed:43210});
+  applySoloWorld(g,1);const p=g.player;
+  for(let i=0;i<5400&&p.alive;i++){
+   if(i%12===0){let near=null,min=Infinity;for(const f of g.food){if(f.dead||Math.hypot(f.x,f.y)>WORLD_R-260)continue;const d=(f.x-p.x)**2+(f.y-p.y)**2;if(d<min){near=f;min=d}}if(near)p.want=Math.atan2(near.y-p.y,near.x-p.x);}
+   g.step(1/60);if(g.arena.update(g))return {passed:true,eaten:g.arena.eaten,t:g.t};
+  }
+  return {passed:false,alive:p.alive,eaten:g.arena.eaten,t:g.t};
+ });
+ assert(naturalSolo.passed,JSON.stringify(naturalSolo));console.log('PASS: solo objective cleared by normal movement and food collision',JSON.stringify(naturalSolo));
  console.log('Story path and objective checks',JSON.stringify(info));assert.equal(info.length,36);assert.equal(new Set(info.slice(0,18).map(r=>r[1])).size,18);
  for(let lv=1;lv<=18;lv++){
   await page.evaluate(lv=>{save.storyLevel=lv;save.storyMass=18;startStory();},lv);
