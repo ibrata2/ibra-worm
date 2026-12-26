@@ -1,0 +1,72 @@
+name: Publish tested IBRA WORM 1.4.0 artifacts
+on:
+  push:
+    branches: ['review/publish-1.4.0']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0bebfeaf76978be85562f882fe8274762d6b0463
+          fetch-depth: 2
+      - name: Verify exact source and both successful runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          commit=746b879957e7ce8cc9f8461fb08e16906bda8056
+          docs=0bebfeaf76978be85562f882fe8274762d6b0463
+          test "$(git rev-parse HEAD)" = "$docs"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$docs"
+          test "$(git diff --name-only "$commit" "$docs")" = README.md
+          for run in 51926039971 51926039934; do
+            test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .head_sha)" = "$commit"
+            test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .conclusion)" = success
+          done
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          repository: ibrata2/ibra-worm
+          run-id: 51926039934
+          pattern: '*'
+          merge-multiple: true
+          path: dist
+      - name: Verify all platform files and prepare Windows zip
+        run: |
+          set -euo pipefail
+          test "$(node -p "require('./package.json').version")" = '1.4.0'
+          v=1.4.0
+          for f in "dist/IBRA-WORM-$v-Setup.exe" "dist/IBRA-WORM-$v-portable.exe" "dist/IBRA-WORM-$v-android.apk" "dist/IBRA-WORM-$v-ios-unsigned.ipa"; do
+            test -s "$f"
+            file "$f"
+          done
+          for f in dist/*.exe; do
+            test "$(head -c 2 "$f")" = MZ
+          done
+          unzip -tq "dist/IBRA-WORM-$v-android.apk"
+          unzip -tq "dist/IBRA-WORM-$v-ios-unsigned.ipa"
+          unzip -p "dist/IBRA-WORM-$v-android.apk" 'assets/public/js/worlds.js' | cmp - app/js/worlds.js
+          unzip -p "dist/IBRA-WORM-$v-ios-unsigned.ipa" 'Payload/App.app/public/js/worlds.js' | cmp - app/js/worlds.js
+          d="$RUNNER_TEMP/IBRA-WORM-$v"
+          mkdir -p "$d"
+          cp "dist/IBRA-WORM-$v-Setup.exe" "$d/"
+          for f in build/zip/*.txt; do
+            printf '\xEF\xBB\xBF' > "$d/$(basename "$f")"
+            sed "s/{VERSION}/$v/g; s/\$/\r/" "$f" >> "$d/$(basename "$f")"
+          done
+          (cd "$RUNNER_TEMP" && zip -9 -r "$GITHUB_WORKSPACE/dist/IBRA-WORM-$v.zip" "IBRA-WORM-$v")
+          unzip -tq "dist/IBRA-WORM-$v.zip"
+          sha256sum dist/*
+      - name: Publish all five verified files on exact tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create v1.4.0 dist/*.zip dist/*.exe dist/*.apk dist/*.ipa \
+            --target 0bebfeaf76978be85562f882fe8274762d6b0463 \
+            --title 'حية ابرا v1.4.0' --notes-file RELEASE_NOTES.md --latest
+          gh release view v1.4.0 --json url,tagName,isDraft,isPrerelease,assets
