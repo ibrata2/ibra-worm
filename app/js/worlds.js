@@ -30,7 +30,7 @@ function worldPoly(g, points, fill, stroke) {
 function worldTile(b) {
  if(worldTiles.has(b.id)) return worldTiles.get(b.id);
  const c=document.createElement('canvas'); c.width=c.height=WORLD_TILE; const g=c.getContext('2d');
- const R=rngFrom(981+BIOMES.indexOf(b)*71); g.fillStyle=b.floor;g.fillRect(0,0,384,384);
+ const R=rngFrom(b.seed||981+BIOMES.indexOf(b)*71); g.fillStyle=b.floor;g.fillRect(0,0,384,384);
  const line=(a,d,col,w=2)=>{g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(...a);g.lineTo(...d);g.stroke()};
  const circ=(x,y,r,col)=>{g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,TAU);g.fill()};
  for(let i=0;i<1200;i++){g.fillStyle=R()<.5?'#ffffff09':'#00000013';g.fillRect(R()*384,R()*384,1+R()*4,1+R()*3)}
@@ -65,7 +65,7 @@ function worldTile(b) {
   }
   g.restore();
  }
- worldTiles.set(b.id,c);return c;
+ worldTiles.set(b.id,c);if(worldTiles.size>26)worldTiles.delete(worldTiles.keys().next().value);return c;
 }
 function drawBiome(ctx,b,x,y,w,h,low=false){
  const tile=worldTile(b);ctx.fillStyle=ctx.createPattern(tile,'repeat')||b.floor;ctx.fillRect(x,y,w,h);
@@ -88,7 +88,7 @@ function zoneLabel(b){return b.effect==='slow'?T('biomeSlow'):b.effect==='rich'?
 function zoneSpeed(zones,b,w){const inZone=zones.some(z=>(w.x-z.x)**2+(w.y-z.y)**2<z.r*z.r);return inZone?(b.effect==='slow'?.72:b.effect==='boost'?1.24:1):1}
 class SoloWorld {
  constructor(level,game){
-  this.level=level;this.biome=BIOMES[(level-1)%BIOMES.length];
+  this.level=level;this.biome=storyPalette(BIOMES[(level-1)%BIOMES.length],level);
   this.type=['food','coins','time','beacons','growth','kills'][(level-1)%6];
   this.goal={food:30,coins:8,time:45,beacons:3,growth:75,kills:2}[this.type]+Math.min(10,Math.floor((level-1)/BIOMES.length))*(this.type==='time'?5:this.type==='food'?4:0);
   this.t0=game.t;this.eaten=0;this.startCoins=game.player?.coins||0;this.startKills=game.player?.kills||0;this.baseMass=game.player?.mass||10;this.peak=0;
@@ -105,7 +105,7 @@ class SoloWorld {
    [[-1900,-2100],[-1900,0],[-1900,2100],[1900,-2100],[1900,0],[1900,2100]]
   ][this.layout];
   const rot=R()*TAU,cs=Math.cos(rot),sn=Math.sin(rot);
-  this.zones=pts.map(([x,y])=>({x:x*cs-y*sn,y:x*sn+y*cs,r:250+R()*200,visited:false}));
+  this.zones=pts.map(([x,y])=>({x:x*cs-y*sn+(R()-.5)*360,y:x*sn+y*cs+(R()-.5)*360,r:250+R()*200,visited:false}));
   this.visited=0;
  }
  speed(w){return zoneSpeed(this.zones,this.biome,w)}
