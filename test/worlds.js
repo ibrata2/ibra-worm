@@ -83,9 +83,9 @@ const fs=require('node:fs');
   if(!item)throw Error('Gold missing');const score=p.stageScore||0,oldMass=p.mass;p.x=item.x;p.y=item.y;p.resetTrail();g.rebuild();st.tickFeatures(g);
   if(st.goldCount!==1||p.mass!==oldMass+10||p.stageScore!==score+40)throw Error('Gold collection did not count');
   const gs=make(6),sh=gs.story,s=gs.player,shrink=sh.specials.find(i=>i.type==='shrink');s.mass=120;s.x=shrink.x;s.y=shrink.y;s.resetTrail();gs.rebuild();sh.tickFeatures(gs);if(s.mass>=120||s.mass<18)throw Error('Shrink failed');
-  let pair=false,warning=false,active=false,layoutChanges=0;
+  let pair=false,warning=false,active=false,layoutChanges=0;const signatures=new Set();
   for(let lv=1;lv<=90;lv++){
-   const gg=make(lv),ss=gg.story;
+   const gg=make(lv),ss=gg.story;signatures.add(JSON.stringify(ss.walls));if(lv%5===0&&(!ss.bossEvent||ss.objective!=='boss'||!ss.hazards.length))throw Error('Boss schedule '+lv);
    if(ss.pairs.length===2&&!pair){const p=gg.player,a=ss.pairs[0],b=ss.pairs[1];for(const angle of [0,1.57,3.14,-1.57]){
     if(ss.blocked(b.x+Math.cos(angle)*100,b.y+Math.sin(angle)*100,p.r+15))continue;
     p.x=a.x;p.y=a.y;p.ang=p.want=angle;p.resetTrail();gg.rebuild();ss.tickFeatures(gg);if(Math.hypot(p.x-b.x,p.y-b.y)<115&&p.ang===angle){pair=true;break}
@@ -93,9 +93,9 @@ const fs=require('node:fs');
    if(ss.hazards.length){gg.t=3.5;ss.tickFeatures(gg);warning=warning||ss.hazards.some(h=>h.warning&&!h.active);gg.t=5;ss.tickFeatures(gg);active=active||ss.hazards.some(h=>h.active&&!h.warning)}
    if(lv>18&&ss.reach.length)layoutChanges++;
   }
-  return {pair,warning,active,layoutChanges};
+  return {pair,warning,active,layoutChanges,unique:signatures.size};
  });
- assert(features.pair&&features.warning&&features.active&&features.layoutChanges===72,JSON.stringify(features));console.log('PASS: gold, shrink, connected portal, hazard warning/activation, 90 generated stages',JSON.stringify(features));
+ assert(features.pair&&features.warning&&features.active&&features.layoutChanges===72&&features.unique>=88,JSON.stringify(features));console.log('PASS: gold, shrink, connected portal, hazard warning/activation, 90 generated stages',JSON.stringify(features));
  console.log('Story path and objective checks',JSON.stringify(info));assert.equal(info.length,36);assert.equal(new Set(info.slice(0,18).map(r=>r[1])).size,18);
  for(let lv=1;lv<=18;lv++){
   await page.evaluate(lv=>{save.storyLevel=lv;save.storyMass=18;startStory();},lv);
@@ -130,6 +130,13 @@ const fs=require('node:fs');
   await page.evaluate(lv=>{save.arenaLevel=lv;startSolo();paused=true;},lv);
   await page.waitForTimeout(100);await page.screenshot({path:path.join(out,'solo-'+String(lv).padStart(2,'0')+'.png')});
  }
+ // Test restart, high score save and mute through the original HUD.
+ await page.evaluate(()=>{toMenu();save.arenaLevel=1;startSolo();S.G.arcadeScore=320;});
+ await page.waitForTimeout(250);assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('ibraworm')).arcadeBest),320);
+ await page.locator('#btnPause').click();await page.locator('#btnRestartLocal').click();assert.equal(await page.evaluate(()=>S.G.arcadeScore),0);
+ await page.locator('#btnMute').click();const muted=await page.evaluate(()=>save.sound);
+ await page.reload();assert.equal(await page.evaluate(()=>save.sound),muted);assert.equal(await page.evaluate(()=>save.arcadeBest),320);
+ console.log('PASS: arcade high score, restart and mute persist across reload');
  await page.setViewportSize({width:390,height:844});await page.evaluate(()=>{save.storyLevel=16;startStory();});await page.locator('#btnStoryGo').click();await page.evaluate(()=>{paused=true;});await page.screenshot({path:path.join(out,'mobile-story.png')});
  await page.evaluate(()=>{toMenu();save.arenaLevel=2;startSolo();paused=true;});await page.screenshot({path:path.join(out,'mobile-solo.png')});
  assert.deepEqual(errors,[]);console.log('PASS: 36 story maps, 18 solo worlds, 6 solo objectives, real menu/keyboard, desktop and mobile viewport screenshots');
