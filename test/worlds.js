@@ -43,10 +43,14 @@ const fs=require('node:fs');
    if(!reach(st.portal))throw Error('Unreachable portal: '+lv);
    if(st.objective==='beacons'&&st.beacons.some(b=>!reach(b)))throw Error('Unreachable beacon: '+lv);
    if(st.blocked(p.x,p.y,25))throw Error('Blocked spawn '+lv);
+   if(lv%5===0&&(!st.bossEvent||st.objective!=='boss'||!st.hazards.length))throw Error('Missing boss hazard: '+lv);
+   if(g.food.some(f=>st.blocked(f.x,f.y,12)||!bodyClear(g,f.x,f.y,10)))throw Error('Unsafe initial food '+lv);
    if(st.update(g)||st.cleared)throw Error('Premature gate '+lv);
    if(st.objective==='beacons')st.beacons.forEach(b=>{p.x=b.x;p.y=b.y;st.update(g)});
    if(st.objective==='time')g.t=st.timeGoal+1;
    if(st.objective==='food')st.eaten=st.goal;
+   if(st.objective==='gold')st.goldCount=st.goldGoal;
+   if(st.objective==='switches'){st.switches=st.hazards.length;st.hazards.forEach(h=>{h.off=true;h.active=false})}
    if(['food','boss'].includes(st.objective))g.worms.filter(w=>w.ai).forEach(w=>w.alive=false);
    p.x=st.portal.x;p.y=st.portal.y;
    if(!st.update(g))throw Error('Gate did not open '+lv);
@@ -68,11 +72,30 @@ const fs=require('node:fs');
   applySoloWorld(g,1);const p=g.player;
   for(let i=0;i<5400&&p.alive;i++){
    if(i%12===0){let near=null,min=Infinity;for(const f of g.food){if(f.dead||Math.hypot(f.x,f.y)>WORLD_R-260)continue;const d=(f.x-p.x)**2+(f.y-p.y)**2;if(d<min){near=f;min=d}}if(near)p.want=Math.atan2(near.y-p.y,near.x-p.x);}
-   g.step(1/60);if(g.arena.update(g))return {passed:true,eaten:g.arena.eaten,t:g.t};
+   g.step(1/60);if(g.arena.update(g))return {passed:true,eaten:g.arena.eaten,t:g.t,score:g.arcadeScore,food:g.arcadeEaten};
   }
   return {passed:false,alive:p.alive,eaten:g.arena.eaten,t:g.t};
  });
- assert(naturalSolo.passed,JSON.stringify(naturalSolo));console.log('PASS: solo objective cleared by normal movement and food collision',JSON.stringify(naturalSolo));
+ assert(naturalSolo.passed&&naturalSolo.score>=300&&naturalSolo.food>=30,JSON.stringify(naturalSolo));console.log('PASS: solo objective cleared by normal movement and food collision',JSON.stringify(naturalSolo));
+ const features=await page.evaluate(()=>{
+  const make=lv=>{const g=new Game({mode:'story',humans:[{pid:1,...me()}],bots:0,foodTarget:0});g.story=new StoryStage(g,lv,25);return g};
+  const g=make(3),st=g.story,p=g.player,item=st.specials.find(i=>i.type==='gold');
+  if(!item)throw Error('Gold missing');const score=p.stageScore||0,oldMass=p.mass;p.x=item.x;p.y=item.y;p.resetTrail();g.rebuild();st.tickFeatures(g);
+  if(st.goldCount!==1||p.mass!==oldMass+10||p.stageScore!==score+40)throw Error('Gold collection did not count');
+  const gs=make(6),sh=gs.story,s=gs.player,shrink=sh.specials.find(i=>i.type==='shrink');s.mass=120;s.x=shrink.x;s.y=shrink.y;s.resetTrail();gs.rebuild();sh.tickFeatures(gs);if(s.mass>=120||s.mass<18)throw Error('Shrink failed');
+  let pair=false,warning=false,active=false,layoutChanges=0;
+  for(let lv=1;lv<=90;lv++){
+   const gg=make(lv),ss=gg.story;
+   if(ss.pairs.length===2&&!pair){const p=gg.player,a=ss.pairs[0],b=ss.pairs[1];for(const angle of [0,1.57,3.14,-1.57]){
+    if(ss.blocked(b.x+Math.cos(angle)*100,b.y+Math.sin(angle)*100,p.r+15))continue;
+    p.x=a.x;p.y=a.y;p.ang=p.want=angle;p.resetTrail();gg.rebuild();ss.tickFeatures(gg);if(Math.hypot(p.x-b.x,p.y-b.y)<115&&p.ang===angle){pair=true;break}
+   }}
+   if(ss.hazards.length){gg.t=3.5;ss.tickFeatures(gg);warning=warning||ss.hazards.some(h=>h.warning&&!h.active);gg.t=5;ss.tickFeatures(gg);active=active||ss.hazards.some(h=>h.active&&!h.warning)}
+   if(lv>18&&ss.reach.length)layoutChanges++;
+  }
+  return {pair,warning,active,layoutChanges};
+ });
+ assert(features.pair&&features.warning&&features.active&&features.layoutChanges===72,JSON.stringify(features));console.log('PASS: gold, shrink, connected portal, hazard warning/activation, 90 generated stages',JSON.stringify(features));
  console.log('Story path and objective checks',JSON.stringify(info));assert.equal(info.length,36);assert.equal(new Set(info.slice(0,18).map(r=>r[1])).size,18);
  for(let lv=1;lv<=18;lv++){
   await page.evaluate(lv=>{save.storyLevel=lv;save.storyMass=18;startStory();},lv);
