@@ -63,7 +63,8 @@ class Worm {
     }
     const r = this.r, mirror = this.g.mode === 'client';
     const steering = angDiff(this.want, this.ang);
-    const storyPlayer = this.g.mode === 'story' && this === this.g.player;
+    // لاعب طور القصة واللعب العادي (العب) يستدير بنفس السرعة والدقة
+    const storyPlayer = (this.g.mode === 'story' || !!this.g.arena) && this === this.g.player;
     const turnRate = storyPlayer ? 13 : this.ai?.wallT > 0 ? 9 : 5.4 - r * 0.045;
     this.ang += clamp(steering, -turnRate * dt, turnRate * dt);
     const turnSpeed = storyPlayer || this.ai?.wallT > 0 ? clamp(1 - Math.abs(steering) / 2.2, 0.08, 1) : 1;
