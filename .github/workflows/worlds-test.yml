@@ -1,7 +1,7 @@
 name: Test World Expansion
 on:
   push:
-    branches: ['review/worlds-expansion']
+    branches: ['review/worlds-expansion', 'review/endless-adventure']
   workflow_dispatch:
 jobs:
   worlds:
