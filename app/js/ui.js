@@ -10,6 +10,13 @@ try { save = Object.assign(save, JSON.parse(localStorage.getItem('ibraworm') || 
 function persist() { try { localStorage.setItem('ibraworm', JSON.stringify(save)); } catch (e) { } }
 function T(k) { return (TXT[save.lang] || TXT.ar)[k] || TXT.ar[k] || k; }
 // ترحيل من النسخة 1.0 (النقاط صارت عملات، والأشكال المفتوحة تبقى)
+// v1.3: preserve the completed 12-chapter journeys and the exact old chapter.
+if (!save.worldsExpanded) {
+  const oldLevel = Math.max(1, Math.trunc(Number(save.storyLevel) || 1));
+  save.storyLevel = Math.floor((oldLevel - 1) / 12) * 18 + (oldLevel - 1) % 12 + 1;
+  save.worldsExpanded = 1;
+  persist();
+}
 if (!save.migrated) {
   if (save.pts > 0) { save.coins += Math.floor(save.pts / 2); for (const s of SKINS) if (!s.img && s.cost <= save.pts) save.owned.push(s.id); }
   save.migrated = 2; persist();
