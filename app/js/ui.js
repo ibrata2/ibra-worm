@@ -283,7 +283,7 @@ function startStory() {
   paused = true;
   const st = G.story, language = save.lang === 'ar' ? 0 : 1;
   $('#storyTitle').textContent = T('storyStage') + ' ' + level + ' · ' + st.chapter.title[language] + (st.bossEvent?' · ★ '+T('eventBoss'):'');
-  $('#storyPlot').textContent = st.chapter.plot[language];
+  $('#storyPlot').textContent = st.plot[language];
   $('#storyGoal').textContent = st.label(G)+' · '+zoneLabel(st.biome)+(st.darkness?' · '+T('darkness'):'')+(st.bossEvent?' · '+T('eventBoss'):'');
   $('#storyOv').classList.add('on');
   $('#btnStoryGo').focus();
@@ -403,7 +403,7 @@ function updateHUD() {
       const st = G.story, bosses = G.worms.filter(w => w.ai && w.alive).length;
       $('#sMore').textContent = st.chapter.title[save.lang === 'ar' ? 0 : 1] + ' · ' + (st.cleared ? T('biomeGate') : st.label(G));
     }
-    if(G.arena)$('#sMore').textContent=G.arena.label(G)+' · 🪙 '+(P?.coins||0);
+    if(G.arena)$('#sMore').textContent=G.arena.biome.name[save.lang==='ar'?0:1]+' · '+T('biomeLevel')+' '+G.arena.level+' · '+G.arena.label(G).split(' · ').slice(-1)[0]+' · 🪙 '+(P?.coins||0);
     $('#sScore').textContent=G.arena?T('arcadeScore')+' '+(G.arcadeScore||0)+' · '+T('best')+' '+(save.arcadeBest||0)+' · '+T('speedRank')+' '+(1+Math.floor((G.arcadeEaten||0)/10)):G.story?T('arcadeScore')+' '+(P?.stageScore||0)+(G.story.bossEvent?' · ★':''):'';
     $('#sScore').classList.toggle('hide',!G.arena&&!G.story);
     let pw = '';
