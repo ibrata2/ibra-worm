@@ -4,7 +4,7 @@ name: Build & Release (Windows · Android · iPhone)
 # وينشرهم بالإصدارات حسب رقم النسخة بـ package.json
 on:
   push:
-    branches: [main]
+    branches: [main, 'review/worlds-expansion']
   workflow_dispatch:
 
 permissions:
@@ -38,6 +38,7 @@ jobs:
         with:
           name: windows
           path: dist/*.exe
+          if-no-files-found: error
 
   # ---------------- أندرويد ----------------
   android:
@@ -77,6 +78,7 @@ jobs:
         with:
           name: android
           path: out/*.apk
+          if-no-files-found: error
 
   # ---------------- آيفون (بدون توقيع) ----------------
   ios:
@@ -101,6 +103,7 @@ jobs:
         run: cat ios/App/App/capacitor.config.json && grep -q StatusBarPlugin ios/App/App/capacitor.config.json && grep -q AppPlugin ios/App/App/capacitor.config.json
       - name: Build (no signing)
         run: |
+          set -o pipefail
           xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build-ios \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -25
@@ -113,12 +116,13 @@ jobs:
         with:
           name: ios
           path: out/*.ipa
+          if-no-files-found: error
 
   # ---------------- النشر ----------------
   release:
     needs: [windows, android, ios]
     # النشر بالإصدارات بس من main — الفروع الثانية نسخ فحص (تنزل من Actions)
-    if: always() && needs.windows.result == 'success' && github.ref == 'refs/heads/main'
+    if: success() && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -127,7 +131,15 @@ jobs:
         run: echo "v=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with: { path: dist, merge-multiple: true }
-      - run: ls -la dist
+      - name: Verify all four native deliverables
+        run: |
+          v="${{ steps.ver.outputs.v }}"
+          for f in "dist/IBRA-WORM-$v-Setup.exe" "dist/IBRA-WORM-$v-portable.exe" "dist/IBRA-WORM-$v-android.apk" "dist/IBRA-WORM-$v-ios-unsigned.ipa"; do
+            test -s "$f"
+          done
+          unzip -t "dist/IBRA-WORM-$v-android.apk"
+          unzip -t "dist/IBRA-WORM-$v-ios-unsigned.ipa"
+          sha256sum dist/*
       # ملف مضغوط للتحميل اليدوي: المثبّت + ملف ترحيب + تعليمات التنصيب
       # (ملفات Setup.exe و portable.exe تبقى بالإصدار لأن التحديث الداخلي يعتمد عليها)
       - name: Package Windows ZIP
@@ -150,6 +162,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: حية ابرا v${{ steps.ver.outputs.v }}
           make_latest: true
+          fail_on_unmatched_files: true
           files: |
             dist/*.zip
             dist/*.exe
