@@ -68,8 +68,9 @@ class Worm {
     this.ang += clamp(steering, -turnRate * dt, turnRate * dt);
     const turnSpeed = storyPlayer || this.ai?.wallT > 0 ? clamp(1 - Math.abs(steering) / 2.2, 0.08, 1) : 1;
     this.boosting = this.boost && turnSpeed > 0.7 && (this.mass > 14 || (mirror && this !== this.g.player));
-    const spd = (this.boosting ? 540 : 255) * turnSpeed * (this.g.story?.speed(this) ?? this.g.arena?.speed(this) ?? 1);
+    const spd = (this.boosting ? 540 : 255) * turnSpeed * (this.g.story?.speed(this) ?? this.g.arena?.speed(this) ?? 1) * (this.g.arena ? 1+Math.min(.55, Math.floor((this.g.arcadeEaten||0)/10)*.025):1);
     this.x += Math.cos(this.ang) * spd * dt; this.y += Math.sin(this.ang) * spd * dt;
+    if(this.g.story&&['desert','ash'].includes(this.g.story.biome.id.split('-')[0]))this.x+=Math.sin(this.g.t*.7)*13*dt;
     if (mirror) { // نصحح باتجاه موقع الخادم
       const elapsed = Math.min(dt, this.snapLead);
       this.snapLead -= elapsed;
@@ -220,11 +221,12 @@ class Game {
 
   spawnFood(R) {
     R = R || Math.random;
-    if(this.arena){const p=this.arena.foodPoint(R);return this.addFood(p.x,p.y,p.v,p.c,false,false,true)}
+    if(this.arena){for(let i=0;i<40;i++){const p=this.arena.foodPoint(R);if(bodyClear(this,p.x,p.y,14))return this.addFood(p.x,p.y,p.v,p.c,false,false,true)}return null}
     const a = R() * TAU, d = Math.sqrt(R()) * (WORLD_R - 40);
     return this.addFood(Math.cos(a) * d, Math.sin(a) * d, 0.8 + R() * 1.6, FOOD_COLS[(R() * FOOD_COLS.length) | 0], false, false, true);
   }
   addFood(x, y, v, c, big, drop, natural, id) {
+    if(this.story&&this.story.blocked(x,y,12))return {dead:true};
     const f = { id: id || ++this.fid, x, y, v, c, big: !!big, drop: !!drop, nat: !!natural, r: 3.2 + Math.sqrt(v) * (big ? 4.2 : 3), ph: Math.random() * TAU, born: this.t, dead: false };
     if (f.id > this.fid) this.fid = f.id;
     this.food.push(f);
@@ -287,6 +289,7 @@ class Game {
     this.burst(w.x, w.y, w.spr.sk.food, 24, w.r);
     this.usedNames.delete(w.name);
     if (killer && killer.alive) {
+      if(this.arena&&killer===this.player)this.arcadeScore=(this.arcadeScore||0)+30;
       killer.kills++; killer.stats.kills++;
       if (killer.human) {
         const st = killer.stats;
@@ -297,6 +300,7 @@ class Game {
       }
     }
     if (this.story && w.ai && killer === this.player) this.story.rewards.add(w.skin);
+    if(w===this.player&&(this.story||this.arena))this.shakeUntil=this.t+.35;
     if (w.human) this.events.push({ type: 'dead', w, killer });
   }
   burst(x, y, c, n, r) { for (let k = 0; k < n; k++) { const a = Math.random() * TAU, sp = 60 + Math.random() * 260; this.parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: 0, life: 0.6 + Math.random() * 0.5, c, r: r * (0.15 + Math.random() * 0.2) }); } }
@@ -365,12 +369,13 @@ class Game {
         const dx = hx - f.x, dy = hy - f.y, d = Math.hypot(dx, dy);
         if (d < r * 0.75 + f.r * 0.5) {
           this.eatFood(f); w.mass += f.v; w.eatT = 0.28;
-          if (this.story && w === this.player) this.story.eaten++;
-          if (this.arena && w === this.player) this.arena.eaten++;
+          if (this.story && w === this.player) {this.story.eaten++;w.stageScore=(w.stageScore||0)+10;if(this.story.biome.art==='cracks'||this.story.eaten%3===0)this.burst(f.x,f.y,this.story.biome.accent,5,w.r*.45);}
+          if (this.arena && w === this.player) {this.arena.eaten++;this.arcadeEaten=(this.arcadeEaten||0)+1;this.arcadeScore=(this.arcadeScore||0)+10;if(this.arcadeEaten%5===0)this.burst(f.x,f.y,this.arena.biome.accent,6,w.r*.5);}
           if (w.human) this.events.push({ type: 'eat', w, v: f.v });
         } else if (d < pull) {
           const k = Math.min(1, dt * (8 + 120 / (d + 10)) * (w.magnetT > 0 ? 1.6 : 1));
-          f.x += dx * k * 0.5; f.y += dy * k * 0.5;
+          const nx=f.x+dx*k*.5,ny=f.y+dy*k*.5;
+          if(!this.story||!this.story.blocked(nx,ny,10)){f.x=nx;f.y=ny;}
           w.eatT = Math.max(w.eatT, 0.12);
         }
       });
@@ -468,7 +473,8 @@ class Game {
     ctx.save();
     ctx.beginPath(); ctx.rect(vp.x, vp.y, W, H); ctx.clip();
     ctx.fillStyle = dark ? '#2a0608' : '#6d1018'; ctx.fillRect(vp.x, vp.y, W, H);
-    ctx.translate(vp.x + W / 2, vp.y + H / 2); ctx.scale(z, z); ctx.translate(-cam.x, -cam.y);
+    const shake=this.shakeUntil>this.t?Math.max(0,this.shakeUntil-this.t)*13:0;
+    ctx.translate(vp.x + W / 2+Math.sin(this.t*64)*shake, vp.y + H / 2+Math.cos(this.t*71)*shake); ctx.scale(z, z); ctx.translate(-cam.x, -cam.y);
     const vx0 = cam.x - W / 2 / z, vx1 = cam.x + W / 2 / z, vy0 = cam.y - H / 2 / z, vy1 = cam.y + H / 2 / z;
     const inView = (x, y, m) => x > vx0 - m && x < vx1 + m && y > vy0 - m && y < vy1 + m;
 
@@ -517,6 +523,7 @@ class Game {
       ctx.fillStyle = f.col; ctx.fillText(f.text, f.x, f.y);
     }
     ctx.globalAlpha = 1;
+    if(this.story)this.story.drawDarkness(ctx,follow,{x:vx0,y:vy0,w:vx1-vx0,h:vy1-vy0});
     ctx.restore();
   }
 
