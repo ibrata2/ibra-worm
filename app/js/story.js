@@ -68,8 +68,16 @@ class StoryStage {
     this.bossEvent=level%5===0;
     const pattern=['food','beacons','gold','time','boss','food','switches','gold','time','boss','beacons','food','gold','switches','boss','time','beacons','gold'];
     this.objective=this.bossEvent?'boss':pattern[(level-1)%pattern.length];
-    this.bonus = this.kind === 'bonus' && !this.bossEvent && this.objective==='food';
+    this.bonus = this.kind === 'bonus' && !this.bossEvent && this.objective!=='boss';
     this.darkness=level>=7&&(index===0||index===15||level%7===0);
+    this.plot=this.bossEvent?['ظهر حارس المنطقة، تجاوز الحواجز وواجهه.','The guardian has arrived; evade the hazards and challenge it.']:({
+      food:['طاقة المنطقة ضاعت، اجمعها حتى تتنشط البوابة.','Restore the region’s energy to activate the gate.'],
+      gold:['ظهرت تفاحات ذهبية نادرة؛ التقطها قبل اختفائها.','Rare golden apples have appeared; collect them before they vanish.'],
+      time:['العالم غير مستقر، اصمد حتى تنفتح البوابة.','The world is unstable; survive until the gate opens.'],
+      beacons:['المنارات ترشدك إلى الطريق، فعّلها واحدة تلو الأخرى.','The beacons guide you onward; activate each one.'],
+      switches:['أوقف الحواجز المتحركة بمفاتيحها المضيئة.','Disable the moving barriers with their glowing switches.'],
+      boss:['واجه الحراس حتى تفتح طريقك.','Defeat the guardians to open your path.']
+    })[this.objective];
     this.goldCount=0;this.goldGoal=3+Math.min(4,Math.floor(level/12));
     this.switches=0;this.specials=[];this.hazards=[];this.pairs=[];this.nextGold=0;
     this.game=game;
@@ -120,7 +128,7 @@ class StoryStage {
        const pos=this.chooseFeature(random,165);
        if(pos)this.hazards.push({cx:pos.x,cy:pos.y,x:pos.x-70,y:pos.y-24,w:140,h:48,axis:i%2,phase:i*1.4,active:false,warning:false,off:false});
       }
-      if(this.objective==='switches'&&!this.hazards.length)this.objective='beacons';
+      if(this.objective==='switches'&&!this.hazards.length){this.objective='beacons';this.plot=['المنارات ترشدك إلى الطريق، فعّلها كلها.','The beacons guide you onward; activate each one.'];}
     }
     const candidates = SKINS.filter(s => s.category && s.cost > 0);
     for (let i = 0, count = this.bonus ? 0 : (this.bossEvent?2+Math.min(3,Math.floor(level/15)):this.objective==='boss'?2:1+Math.min(2,Math.floor(level/8))); i < count; i++) {
@@ -250,13 +258,13 @@ class StoryStage {
     }
     const p = game.player;
     if(p.alive)for(const b of this.beacons)if(!b.visited&&Math.hypot(p.x-b.x,p.y-b.y)<85){b.visited=true;game.float(b.x,b.y,'✓',this.biome.accent,28,p)}
-    if (p.alive && this.bonus && this.eaten >= this.goal && !this.rewards.has(this.bonusSkin)) {
+    const passed=this.objective==='boss'?this.progress(game)===0:this.progress(game)>=this.target();
+    if (p.alive && this.bonus && passed && !this.rewards.has(this.bonusSkin)) {
       this.rewards.add(this.bonusSkin);
       p.skin = this.bonusSkin;
       p.spr = skinSprites(p.skin);
       p.lvl = Math.min(3, p.lvl + 1);
     }
-    const passed=this.objective==='boss'?this.progress(game)===0:this.progress(game)>=this.target();
     this.cleared = passed && (this.objective!=='boss'||!game.worms.some(w => w.ai && w.alive));
     return p.alive && this.cleared && Math.hypot(p.x - this.portal.x, p.y - this.portal.y) < 70;
   }
