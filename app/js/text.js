@@ -108,3 +108,6 @@ Object.assign(TXT.en, { storyGo: 'Start stage', storyFight: 'Defeat the guardian
 
 Object.assign(TXT.ar,{biomeSlow:'تيار بطيء',biomeBoost:'منطقة سرعة',biomeRich:'غذاء غني',biomeLevel:'عالم',biome_food:'اجمع الأكل',biome_coins:'اجمع العملات',biome_time:'اصمد (ث)',biome_beacons:'زر المنارات',biome_growth:'زيادة الكتلة',biome_kills:'اهزم المنافسين',biome_boss:'الحراس الباقون',biomeGate:'البوابة مفتوحة',biomeCleared:'عالم جديد!'});
 Object.assign(TXT.en,{biomeSlow:'Slow current',biomeBoost:'Speed zone',biomeRich:'Rich food',biomeLevel:'World',biome_food:'Collect food',biome_coins:'Collect coins',biome_time:'Survive (s)',biome_beacons:'Visit beacons',biome_growth:'Mass gained',biome_kills:'Defeat rivals',biome_boss:'Guardians left',biomeGate:'Gate open',biomeCleared:'New world!'});
+
+Object.assign(TXT.ar,{eventBoss:'زعيم المرحلة',darkness:'رؤية محدودة',biome_gold:'تفاحات ذهبية',biome_switches:'عطّل الحواجز',tailShrink:'ذيل أقصر',arcadeScore:'السكور',speedRank:'سرعة',restartLocal:'إعادة فورية'});
+Object.assign(TXT.en,{eventBoss:'Boss event',darkness:'Limited visibility',biome_gold:'Golden apples',biome_switches:'Disable obstacles',tailShrink:'Tail shortened',arcadeScore:'Score',speedRank:'Speed',restartLocal:'Restart'});
