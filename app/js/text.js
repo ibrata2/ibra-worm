@@ -1,4 +1,4 @@
-// IBRA WORM — النصوص (عربي / إنكليزي) وأسماء الدود المنافس
+// IBRA SNAKE — النصوص (عربي / إنكليزي) وأسماء الدود المنافس
 'use strict';
 
 const TXT = {
@@ -23,7 +23,7 @@ const TXT = {
     you: 'أنت',
   },
   en: {
-    title: 'IBRA WORM', sub: 'Eat, grow, and trap everyone!', play: 'PLAY', yourName: 'Your name', namePh: 'Type your name…',
+    title: 'IBRA SNAKE', sub: 'Eat, grow, and trap everyone!', play: 'PLAY', yourName: 'Your name', namePh: 'Type your name…',
     skins: 'Skins', locked: 'Locked', needPts: 'Needs', pts: 'pts', yourPts: 'Your points', best: 'Best length', select: 'Select',
     settings: 'Settings', about: 'About', back: 'Back', close: 'Close',
     lang: 'Language', theme: 'Background', themePaper: 'Grid paper', themeDark: 'Gold night', sound: 'Sound', on: 'On', off: 'Off',
@@ -79,7 +79,7 @@ Object.assign(TXT.en, {
   room: 'Room', roomFull: 'Room is full', hostLeft: 'The host left', waitingInit: 'Joining the room…', shareCode: 'Tap the room code to copy it and send it to a friend.',
   onlineHelp: 'Create a room and share its code, or enter a friend’s room code.', invalidCode: 'Enter a 5-character room code such as ABCD0.', roomMissing: 'Room not found. Check the code and make sure the host is still playing.',
   copyCode: 'Copy code', codeCopied: 'Room code copied',
-  respawnIn: 'Back in', tvLobby: 'IBRA WORM', tvJoin: 'Scan the code with your phone to join · up to 4 players', tvStart: 'Press A to start',
+  respawnIn: 'Back in', tvLobby: 'IBRA SNAKE', tvJoin: 'Scan the code with your phone to join · up to 4 players', tvStart: 'Press A to start',
   tvSkin: 'X / Y change skin', waitingPlayers: 'Waiting for players…', player: 'Player', newLv: 'New star',
   rarity: 'Rarity',
 });

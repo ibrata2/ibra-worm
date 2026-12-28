@@ -73,7 +73,7 @@ jobs:
           KS_PASS: ${{ secrets.ANDROID_KS_PASS || 'ibraworm2026' }}
           KS_ALIAS: ${{ secrets.ANDROID_KS_ALIAS || 'ibraworm' }}
         run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon
-      - run: mkdir -p out && cp android/app/build/outputs/apk/release/app-release.apk "out/IBRA-WORM-${{ steps.ver.outputs.v }}-android.apk"
+      - run: mkdir -p out && cp android/app/build/outputs/apk/release/app-release.apk "out/IBRA-SNAKE-${{ steps.ver.outputs.v }}-android.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: android
@@ -111,7 +111,7 @@ jobs:
         run: |
           mkdir -p out/Payload
           cp -R build-ios/Build/Products/Release-iphoneos/App.app out/Payload/
-          cd out && zip -qr "IBRA-WORM-${{ steps.ver.outputs.v }}-ios-unsigned.ipa" Payload && rm -rf Payload
+          cd out && zip -qr "IBRA-SNAKE-${{ steps.ver.outputs.v }}-ios-unsigned.ipa" Payload && rm -rf Payload
       - uses: actions/upload-artifact@v4
         with:
           name: ios
@@ -134,27 +134,27 @@ jobs:
       - name: Verify all four native deliverables
         run: |
           v="${{ steps.ver.outputs.v }}"
-          for f in "dist/IBRA-WORM-$v-Setup.exe" "dist/IBRA-WORM-$v-portable.exe" "dist/IBRA-WORM-$v-android.apk" "dist/IBRA-WORM-$v-ios-unsigned.ipa"; do
+          for f in "dist/IBRA-SNAKE-$v-Setup.exe" "dist/IBRA-SNAKE-$v-portable.exe" "dist/IBRA-SNAKE-$v-android.apk" "dist/IBRA-SNAKE-$v-ios-unsigned.ipa"; do
             test -s "$f"
           done
-          unzip -t "dist/IBRA-WORM-$v-android.apk"
-          unzip -t "dist/IBRA-WORM-$v-ios-unsigned.ipa"
+          unzip -t "dist/IBRA-SNAKE-$v-android.apk"
+          unzip -t "dist/IBRA-SNAKE-$v-ios-unsigned.ipa"
           sha256sum dist/*
       # ملف مضغوط للتحميل اليدوي: المثبّت + ملف ترحيب + تعليمات التنصيب
       # (ملفات Setup.exe و portable.exe تبقى بالإصدار لأن التحديث الداخلي يعتمد عليها)
       - name: Package Windows ZIP
         run: |
           v="${{ steps.ver.outputs.v }}"
-          d="$RUNNER_TEMP/IBRA-WORM-$v"
+          d="$RUNNER_TEMP/IBRA-SNAKE-$v"
           mkdir -p "$d"
-          cp "dist/IBRA-WORM-$v-Setup.exe" "$d/"
+          cp "dist/IBRA-SNAKE-$v-Setup.exe" "$d/"
           for f in build/zip/*.txt; do
             # UTF-8 مع BOM ونهايات أسطر ويندوز حتى يفتح العربي صح بالمفكرة
             printf '\xEF\xBB\xBF' > "$d/$(basename "$f")"
             sed "s/{VERSION}/$v/g; s/\$/\r/" "$f" >> "$d/$(basename "$f")"
           done
-          (cd "$RUNNER_TEMP" && zip -9 -r "$GITHUB_WORKSPACE/dist/IBRA-WORM-$v.zip" "IBRA-WORM-$v")
-          unzip -l "dist/IBRA-WORM-$v.zip"
+          (cd "$RUNNER_TEMP" && zip -9 -r "$GITHUB_WORKSPACE/dist/IBRA-SNAKE-$v.zip" "IBRA-SNAKE-$v")
+          unzip -l "dist/IBRA-SNAKE-$v.zip"
       - name: Publish release v${{ steps.ver.outputs.v }}
         uses: softprops/action-gh-release@v2
         with:

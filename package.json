@@ -1,7 +1,7 @@
 {
   "name": "ibra-worm",
-  "productName": "IBRA WORM",
-  "version": "1.4.1",
+  "productName": "IBRA SNAKE",
+  "version": "1.4.2",
   "description": "حية ابرا: لعبة حية ستايل io — كُل، اكبر، وحاصر المنافسين",
   "author": "Ibrahim Al-Khazraji (IBRAPROGRAM)",
   "license": "UNLICENSED",
@@ -17,7 +17,7 @@
   },
   "build": {
     "appId": "com.ibraprogram.ibraworm",
-    "productName": "IBRA WORM",
+    "productName": "IBRA SNAKE",
     "copyright": "برمجة وتطوير إبراهيم الخزرجي — t.me/ibraprogram",
     "directories": { "output": "dist", "buildResources": "build" },
     "files": ["main.js", "preload.js", "app/**/*"],
@@ -32,9 +32,9 @@
       "uninstallerIcon": "build/icon.ico",
       "installerLanguages": ["ar_SA", "en_US"],
       "multiLanguageInstaller": true,
-      "artifactName": "IBRA-WORM-${version}-Setup.${ext}"
+      "artifactName": "IBRA-SNAKE-${version}-Setup.${ext}"
     },
-    "portable": { "artifactName": "IBRA-WORM-${version}-portable.exe" },
+    "portable": { "artifactName": "IBRA-SNAKE-${version}-portable.exe" },
     "publish": null
   }
 }

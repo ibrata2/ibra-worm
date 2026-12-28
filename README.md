@@ -54,7 +54,7 @@
 ## 📱 المنصات
 | المنصة | الملف بالإصدارات |
 |---|---|
-| 💻 ويندوز | `IBRA-WORM-x.y.z.zip` (المثبّت + ملف ترحيب + تعليمات) و `Setup.exe` و `portable.exe` |
+| 💻 ويندوز | `IBRA-SNAKE-x.y.z.zip` (المثبّت + ملف ترحيب + تعليمات) و `Setup.exe` و `portable.exe` |
 | 🤖 أندرويد | `android.apk` — فعّل «تثبيت من مصادر غير معروفة» |
 | 🍎 آيفون | `ios-unsigned.ipa` — **بدون توقيع**، وقّعه بـ iOS God / ESign / Sideloadly |
 

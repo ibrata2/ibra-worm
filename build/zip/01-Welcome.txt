@@ -24,7 +24,7 @@
 https://ibraprogram.netlify.app/requests
 
 ==================================================
-Welcome! Thanks for downloading IBRA WORM v{VERSION}.
+Welcome! Thanks for downloading IBRA SNAKE v{VERSION}.
 Developed by Ibrahim Al-Khazraji
 Apps:      https://ibraprogram.netlify.app/
 Telegram:  https://t.me/ibraprogram

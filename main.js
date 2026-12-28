@@ -4,6 +4,9 @@ const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
 
+// نخلي مجلد الحفظ نفس القديم (IBRA WORM) حتى التقدّم والسكنات تبقى بعد تغيير الاسم
+app.setPath('userData', path.join(app.getPath('appData'), 'IBRA WORM'));
+
 let win;
 function createWindow() {
   win = new BrowserWindow({

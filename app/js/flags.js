@@ -1,4 +1,4 @@
-// IBRA WORM — الأعلام (مرسومة بالكود، تطلع جنب الاسم وبلوحة الأقوى)
+// IBRA SNAKE — الأعلام (مرسومة بالكود، تطلع جنب الاسم وبلوحة الأقوى)
 'use strict';
 
 function hStripes(cols) { return (g, w, h) => cols.forEach((c, i) => { g.fillStyle = c; g.fillRect(0, h * i / cols.length, w, h / cols.length + 1); }); }

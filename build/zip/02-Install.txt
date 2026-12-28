@@ -5,7 +5,7 @@
 1) فك الضغط: كليك يمين على الملف المضغوط ← «استخراج الكل» (Extract All).
    لا تشغّل المثبّت من داخل الملف المضغوط مباشرة.
 
-2) شغّل الملف:  IBRA-WORM-{VERSION}-Setup.exe
+2) شغّل الملف:  IBRA-SNAKE-{VERSION}-Setup.exe
 
 3) إذا طلعتلك شاشة زرقاء «Windows protected your PC»:
    اضغط «More info» (معلومات إضافية) ← بعدين «Run anyway» (تشغيل على أي حال).
@@ -29,6 +29,6 @@
 ==================================================
 Install (English)
 1) Right-click the ZIP > Extract All.
-2) Run IBRA-WORM-{VERSION}-Setup.exe
+2) Run IBRA-SNAKE-{VERSION}-Setup.exe
 3) If "Windows protected your PC" appears: More info > Run anyway.
 4) Updates install from inside the game — no need to download again.
